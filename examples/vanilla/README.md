@@ -27,37 +27,80 @@ and the IIFE demo at `/examples/vanilla/index.html`.
 
 ## Lab fixtures
 
-Every button calls `POST /de-bff/emergency/__scenario` before driving the
-client, so states are deterministic. The mock also supports the plain default
-flow when no scenario is selected.
+The lab is grouped into **Panel**, **Emergencias**, **Créditos** and
+**Checkout** sections plus a **General** reset. Every button calls
+`POST /de-bff/emergency/__scenario` before driving the client, so states are
+deterministic. The mock also supports the plain default flow when no scenario is
+selected.
 
-| Button                   | Scenario                | What to review                                     |
-| ------------------------ | ----------------------- | -------------------------------------------------- |
-| Idle                     | `default`               | Illustration, question, red/blue action buttons.   |
-| Activando                | `slow`                  | Disabled footer, 1.2 s activation window.          |
-| Activa (mixta)           | `active-mixed`          | 4-column grid, sent + delivered, no timestamps.    |
-| Recibido y leído         | `active-delivered-read` | All cells checked, `h:mmam/pm` timestamps.         |
-| Simulación exitosa       | `simulacrum-success`    | Green success surface and details.                 |
-| Simulación fallida       | `simulacrum-error`      | Red error surface.                                 |
-| Confirmar aborto         | `active-mixed`          | Destructive confirmation with explicit cancel.     |
-| Aborto en proceso        | `active-slow`           | Spinner and disabled buttons during a 1.5 s abort. |
-| Simulación en proceso    | `slow`                  | Spinner and disabled buttons while simulating.     |
-| Aborto exitoso           | `active-mixed`          | Success feedback after abort.                      |
-| Aborto fallido           | `abort-error`           | Error feedback, emergency stays active.            |
-| Aborto sin créditos      | `abort-credits`         | `402`, credit feedback, emergency stays active.    |
-| Aborto parcial           | `abort-partial`         | Abort completes with some failed contacts.         |
-| Aborto ya cerrado        | `abort-not-found`       | `404`, stale emergency cleared, no ghost active.   |
-| Geolocalización denegada | `default`               | Error feedback with 5 s auto-dismiss.              |
-| Error al activar         | `activate-error`        | Error block with retry.                            |
-| Error de sesión          | `session-error`         | Reloads with a failing `/session`.                 |
-| Emergencia en curso      | `active-mixed`          | Orange resume overlay above the panel.             |
-| Mensajes fallidos        | `active-failed`         | Failed message rows and red sent icon.             |
-| Saldo en cero            | `credits-zero`          | Zero rounds, zero messages, zero extra alerts.     |
-| Historial vacío          | `credits-empty`         | Empty history state on details and history.        |
-| Créditos no disponibles  | `credits-error`         | Unavailable credit states without breaking SOS.    |
-| Skeletons: detalles      | `credits-slow`          | 20 s summary/history delay on the details screen.  |
-| Skeletons: historial     | `history-slow`          | Ready summary, 20 s history delay on history.      |
-| Reiniciar                | `default`               | Clears the fixture and reloads.                    |
+### Panel
+
+| Button                   | Scenario         | What to review                                   |
+| ------------------------ | ---------------- | ------------------------------------------------ |
+| Idle                     | `default`        | Illustration, question, red/blue action buttons. |
+| Activando                | `slow`           | Disabled footer, 1.2 s activation window.        |
+| Emergencia en curso      | `active-mixed`   | Orange resume overlay above the panel.           |
+| Error de sesión          | `session-error`  | Reloads with a failing `/session`.               |
+| Error al activar         | `activate-error` | Error block with retry.                          |
+| Geolocalización denegada | `default`        | Error feedback with 5 s auto-dismiss.            |
+
+### Emergencias
+
+| Button                | Scenario                | What to review                                     |
+| --------------------- | ----------------------- | -------------------------------------------------- |
+| Activa (mixta)        | `active-mixed`          | 4-column grid, sent + delivered, no timestamps.    |
+| Recibido y leído      | `active-delivered-read` | All cells checked, `h:mmam/pm` timestamps.         |
+| Mensajes fallidos     | `active-failed`         | Failed message rows and red sent icon.             |
+| Simulación exitosa    | `simulacrum-success`    | Green success surface and details.                 |
+| Simulación fallida    | `simulacrum-error`      | Red error surface.                                 |
+| Simulación en proceso | `slow`                  | Spinner and disabled buttons while simulating.     |
+| Confirmar aborto      | `active-mixed`          | Destructive confirmation with explicit cancel.     |
+| Aborto en proceso     | `active-slow`           | Spinner and disabled buttons during a 1.5 s abort. |
+| Aborto exitoso        | `active-mixed`          | Success feedback after abort.                      |
+| Aborto fallido        | `abort-error`           | Error feedback, emergency stays active.            |
+
+### Créditos
+
+| Button                  | Scenario        | What to review                                    |
+| ----------------------- | --------------- | ------------------------------------------------- |
+| Historial con datos     | `default`       | Alerts, recharges, refunds and delivery states.   |
+| Saldo en cero           | `credits-zero`  | Zero rounds, zero messages, zero extra alerts.    |
+| Historial vacío         | `credits-empty` | Empty history state on details and history.       |
+| Créditos no disponibles | `credits-error` | Unavailable credit states without breaking SOS.   |
+| Skeletons: detalles     | `credits-slow`  | 20 s summary/history delay on the details screen. |
+| Skeletons: historial    | `history-slow`  | Ready summary, 20 s history delay on history.     |
+
+### Checkout
+
+The checkout fixtures drive the real four-step wizard through the DOM helpers
+(they fill valid billing and confirmation data without editing code). Payment
+destinations come from the mock BFF; the amount is always the `GET /packs`
+quote total.
+
+| Button                     | Scenario                      | What to review                                          |
+| -------------------------- | ----------------------------- | ------------------------------------------------------- |
+| Paquetes                   | `default`                     | Pricing list with a selectable pack.                    |
+| Paso 1 · Resumen           | `default`                     | Pack, USD price, importe, IVA, total and quote time.    |
+| Paso 2 · Facturación       | `default`                     | Buyer fields with the step action gated by validity.    |
+| Paso 3 · Transferencia     | `default`                     | Destination bank, beneficiary, RIF, account and amount. |
+| Paso 3 · Pago móvil        | `default`                     | Destination phone, RIF, beneficiary and amount.         |
+| Paso 3 · Varios bancos     | `default`                     | Bank selector appears for the two mobile destinations.  |
+| Paso 3 · Sin destino       | `checkout-destinations-empty` | Empty rail state and disabled “He realizado el pago”.   |
+| Paso 3 · Error de destinos | `checkout-destinations-error` | Error card with a retry action.                         |
+| Paso 4 · Confirmación      | `default`                     | Origin bank, origin phone, date and reference only.     |
+| Procesando                 | `checkout-slow`               | Full-screen “Procesando tu pago…” overlay for ~3 s.     |
+| Pendiente                  | `checkout-pending`            | Pending accreditation with the manual refresh action.   |
+| Éxito                      | `default`                     | Check icon, next steps and “Entendido” to the panel.    |
+| Pago rechazado             | `checkout-refused`            | Inline refusal banner, entered values preserved.        |
+| Conflicto                  | `checkout-conflict`           | Blocking “already in review” recovery surface.          |
+| No disponible              | `checkout-unavailable`        | Blocking pack-unavailable surface.                      |
+| Proveedor caído            | `checkout-provider-down`      | Retryable verification failure banner.                  |
+
+### General
+
+| Button    | Scenario  | What to review                  |
+| --------- | --------- | ------------------------------- |
+| Reiniciar | `default` | Clears the fixture and reloads. |
 
 ## Visual review loop
 
@@ -69,9 +112,11 @@ flow when no scenario is selected.
    header height/colors, body title, footer action sizes, 4-column status grid,
    message rows, orange resume overlay, error/success surfaces, confirmation
    dialogs.
-4. Record deviations in the PR description. Known intentional deviations: the
-   branded photograph is replaced by the neutral inline mark, and transient
-   confirmations follow the same palette but use the package's own keyframes.
+4. Record deviations in the PR description. The deliberate failure fixtures log
+   the expected HTTP status in the console; treat any uncaught JavaScript error
+   as a real regression. Known intentional deviations: the branded photograph is
+   replaced by the neutral inline mark, and transient confirmations follow the
+   same palette but use the package's own keyframes.
 5. Fix regressions in `src/styles/panel.module.css` (tokens live in
    `src/styles/tokens.css`) and repeat. Do not commit screenshots.
 

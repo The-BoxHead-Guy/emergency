@@ -7,6 +7,12 @@ export {
 } from '@/core/bff-client';
 export { createBrowserGeolocationProvider } from '@/core/geolocation';
 export { createPusherRealtimeProvider } from '@/core/realtime';
+export {
+  CREDIT_PACKS_CACHE_TTL_MS,
+  CREDIT_PACKS_PATH,
+  clearCreditPacksCache,
+  createCreditPacksClient,
+} from '@/core/credit-packs-client';
 export { EMERGENCY_EVENT_NAMES } from '@/core/events';
 export {
   EMERGENCY_PHASE_NAMES,
@@ -22,8 +28,13 @@ export {
 export type { EmergencyConfigInput } from '@/core/config';
 export { themeToCssVariables } from '@/core/mappers';
 export {
+  toCheckoutBanks,
   toCreditHistoryEntry,
   toCreditHistoryPage,
+  toCreditPack,
+  toCreditPackQuote,
+  toCreditPacks,
+  isCreditPacksResponse,
   toCreditSummary,
 } from '@/core/credits';
 export {
@@ -35,6 +46,15 @@ export {
 
 export type {
   AbortResult,
+  CheckoutBanksStatus,
+  CheckoutBuyer,
+  CheckoutDocumentType,
+  CheckoutFailureKind,
+  CheckoutMethod,
+  CheckoutPayment,
+  CheckoutState,
+  CheckoutStatus,
+  CheckoutSubmission,
   EmergencyClient,
   EmergencyClientState,
   EmergencyConfig,
@@ -59,6 +79,8 @@ export type {
   MessageKind,
   PanelCloseReason,
   PanelOpenReason,
+  PricingState,
+  PricingStatus,
   RealtimeStatus,
   Responder,
   ResponderStatus,
@@ -68,7 +90,17 @@ export type {
 export type {
   AbortResponse,
   ActivateRequest,
+  BanksResponse,
+  BankPayload,
   BffClient,
+  CheckoutBuyerPayload,
+  CheckoutConfigResponse,
+  CheckoutPaymentPayload,
+  CheckoutRequestPayload,
+  CheckoutResultPayload,
+  CheckoutStagePayload,
+  CheckoutStatusCreditsPayload,
+  CheckoutStatusResponse,
   ConfigResponse,
   CreditHistoryItemPayload,
   CreditHistoryPackagePayload,
@@ -91,6 +123,10 @@ export type {
   CreditHistoryKind,
   CreditHistoryPackage,
   CreditHistoryPage,
+  CreditPack,
+  CreditPacksResponse,
+  CheckoutBank,
+  CreditPackQuote,
   CreditPagination,
   CreditsState,
   CreditsStatus,
@@ -98,6 +134,10 @@ export type {
 } from '@/core/credits';
 
 export type { BffClientOptions, CsrfStrategy } from '@/core/bff-client';
+export type {
+  CreditPacksClient,
+  CreditPacksClientOptions,
+} from '@/core/credit-packs-client';
 export type {
   EmergencyController,
   EmergencyControllerDeps,

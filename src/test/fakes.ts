@@ -1,21 +1,31 @@
 import { vi } from 'vitest';
 import type {
   AbortResponse,
+  BanksResponse,
   BffClient,
+  CheckoutConfigResponse,
+  CheckoutResultPayload,
+  CheckoutStatusResponse,
   ConfigResponse,
   CreditHistoryResponse,
   CreditSummaryResponse,
   CurrentResponse,
   EmergencyResultPayload,
+  PaymentDestinationsResponse,
   RefreshResponse,
   ResponderPayload,
   SessionResponse,
 } from '@/core/bff-types';
+import type { CreditPacksClient } from '@/core/credit-packs-client';
 import {
   createEmergencyController,
   type EmergencyController,
   type EmergencyControllerDeps,
 } from '@/core/controller';
+import type { CreditPack } from '@/core/credits';
+import { checkoutQuote, creditPack } from '@/test/fixtures';
+
+export { checkoutQuote, creditPack };
 import type { EmergencyConfig } from '@/core/types';
 import type { RealtimeHandlers, RealtimeProvider } from '@/core/realtime';
 
@@ -165,6 +175,24 @@ export const creditHistoryResponse: CreditHistoryResponse = {
   },
 };
 
+export interface FakePacks extends CreditPacksClient {
+  fetchCreditPacks: ReturnType<
+    typeof vi.fn<CreditPacksClient['fetchCreditPacks']>
+  >;
+  clearCache: ReturnType<typeof vi.fn<CreditPacksClient['clearCache']>>;
+}
+
+export function createFakePacks(
+  packs: readonly CreditPack[] = [creditPack],
+): FakePacks {
+  return {
+    fetchCreditPacks: vi.fn<CreditPacksClient['fetchCreditPacks']>(
+      async () => packs,
+    ),
+    clearCache: vi.fn<CreditPacksClient['clearCache']>(),
+  };
+}
+
 export const config: EmergencyConfig = {
   bffBaseUrl: 'https://example.test/de-bff/emergency',
   code: 'DABC12',
@@ -183,6 +211,16 @@ export interface FakeBff extends BffClient {
   simulacrum: ReturnType<typeof vi.fn<BffClient['simulacrum']>>;
   refresh: ReturnType<typeof vi.fn<BffClient['refresh']>>;
   abort: ReturnType<typeof vi.fn<BffClient['abort']>>;
+  packs: ReturnType<typeof vi.fn<BffClient['packs']>>;
+  banks: ReturnType<typeof vi.fn<BffClient['banks']>>;
+  checkoutConfig: ReturnType<typeof vi.fn<BffClient['checkoutConfig']>>;
+  paymentDestinations: ReturnType<
+    typeof vi.fn<BffClient['paymentDestinations']>
+  >;
+  submitCheckout: ReturnType<typeof vi.fn<BffClient['submitCheckout']>>;
+  fetchCheckoutStatus: ReturnType<
+    typeof vi.fn<BffClient['fetchCheckoutStatus']>
+  >;
   destroy: ReturnType<typeof vi.fn<BffClient['destroy']>>;
 }
 
@@ -243,6 +281,107 @@ export function createFakeBff(overrides: Partial<BffClient> = {}): FakeBff {
       responders,
       failures: [],
     })),
+    packs: vi.fn<BffClient['packs']>(async () => ({
+      packs: [
+        {
+          id: creditPack.id,
+          displayable_id: creditPack.displayableId,
+          name: creditPack.name,
+          alerts: creditPack.alerts,
+          rounds: creditPack.rounds,
+          contacts_per_round: creditPack.contactsPerRound,
+          rounds_note: creditPack.roundsNote,
+          is_featured: creditPack.isFeatured,
+          badge_text: creditPack.badgeText,
+          domain: creditPack.domain,
+          price_per_alert: creditPack.pricePerAlert,
+          checkout: null,
+        },
+      ],
+    })),
+    banks: vi.fn<BffClient['banks']>(async (): Promise<BanksResponse> => ({
+      banks: [{ code: '0105', name: 'Banco Mercantil' }],
+    })),
+    checkoutConfig: vi.fn<BffClient['checkoutConfig']>(
+      async (): Promise<CheckoutConfigResponse> => ({
+        enabled: true,
+        currency: 'VES',
+        quote_ttl: 300,
+        tax: { type: 'G', rate: '0.16' },
+      }),
+    ),
+    paymentDestinations: vi.fn<BffClient['paymentDestinations']>(
+      async (query = {}): Promise<PaymentDestinationsResponse> => {
+        const destinations: PaymentDestinationsResponse['destinations'] = [
+          {
+            id: 1,
+            rail: 'mobile_payment',
+            label: 'Pago móvil',
+            bank_code: '0105',
+            bank_name: 'Banco Mercantil',
+            beneficiary: 'DataEmergencia C.A.',
+            rif: 'J-12345678-9',
+            details: { phone: '04141234567' },
+            qr_url: null,
+            is_active: true,
+            updated_at: null,
+          },
+          {
+            id: 2,
+            rail: 'bank_transfer',
+            label: 'Transferencia',
+            bank_code: '0105',
+            bank_name: 'Banco Mercantil',
+            beneficiary: 'DataEmergencia C.A.',
+            rif: 'J-12345678-9',
+            details: {
+              account_type: 'corriente',
+              account_number: '01050123456789012345',
+              account_email: 'pagos@dataemergencia.com',
+            },
+            qr_url: null,
+            is_active: true,
+            updated_at: null,
+          },
+        ];
+
+        return {
+          destinations: destinations.filter(
+            (destination) =>
+              (query.rail === undefined || destination.rail === query.rail) &&
+              (query.bank === undefined ||
+                destination.bank_code === query.bank),
+          ),
+        };
+      },
+    ),
+    submitCheckout: vi.fn<BffClient['submitCheckout']>(
+      async (): Promise<CheckoutResultPayload> => ({
+        purchase_id: 'purchase-1',
+        status: 'verified',
+        reason: null,
+        retryable: false,
+        expected_amount: null,
+        credits: { alerts: 100, target_code: 'DABC12' },
+      }),
+    ),
+    fetchCheckoutStatus: vi.fn<BffClient['fetchCheckoutStatus']>(
+      async (): Promise<CheckoutStatusResponse> => ({
+        purchase_id: 'purchase-1',
+        status: 'verified',
+        billing: { status: 'succeeded', attempts: 1, finished_at: null },
+        stages: {
+          recharge: { status: 'succeeded', attempts: 1, finished_at: null },
+        },
+        credits: {
+          alerts: 100,
+          target_code: 'DABC12',
+          confirmed: true,
+          balance: 100,
+          rounds: 33,
+        },
+      }),
+    ),
     destroy: vi.fn<BffClient['destroy']>(),
   };
 
@@ -278,14 +417,22 @@ export function createFakeRealtime(): FakeRealtime {
 }
 
 export function createTestController(
-  overrides: Partial<EmergencyControllerDeps> & { bff?: FakeBff } = {},
-): EmergencyController & { bff: FakeBff; realtime: FakeRealtime } {
+  overrides: Partial<EmergencyControllerDeps> & {
+    bff?: FakeBff;
+  } = {},
+): EmergencyController & {
+  bff: FakeBff;
+  realtime: FakeRealtime;
+  packs: CreditPacksClient;
+} {
   const bff: FakeBff = overrides.bff ?? createFakeBff();
+  const packs = overrides.packs ?? createFakePacks();
   const realtime = createFakeRealtime();
 
   const controller = createEmergencyController({
     config,
     bff,
+    packs,
     geolocation: {
       getCurrentPosition: async () => ({
         latitude: 4.711,
@@ -293,8 +440,10 @@ export function createTestController(
       }),
     },
     realtime: realtime.provider,
+    checkoutPollDelaysMs: [1, 1, 1],
+    checkoutPollBudgetMs: 3,
     ...overrides,
   });
 
-  return Object.assign(controller, { bff, realtime });
+  return Object.assign(controller, { bff, packs, realtime });
 }

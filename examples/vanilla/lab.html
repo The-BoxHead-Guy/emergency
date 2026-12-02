@@ -55,6 +55,18 @@
         font-size: 0.8rem;
         color: #64748b;
       }
+      .lab-section {
+        max-width: 70rem;
+        margin: 0 0 1.5rem;
+      }
+      .lab-section h2 {
+        margin: 0 0 0.25rem;
+        font-size: 1.05rem;
+      }
+      .lab-section > p {
+        margin: 0 0 0.75rem;
+        font-size: 0.85rem;
+      }
       #emergency-root {
         position: absolute;
         inset: 0;
@@ -72,84 +84,173 @@
       cliente al estado correspondiente. Usa 360, 768 y 1280 px de ancho para
       revisar el contrato visual y deja las capturas en <code>/tmp</code>.
     </p>
-    <div class="lab-grid" id="lab">
-      <button type="button" data-run="idle">
-        <strong>Idle</strong><span>pregunta + ilustración</span>
-      </button>
-      <button type="button" data-run="activating">
-        <strong>Activando</strong><span>botones deshabilitados</span>
-      </button>
-      <button type="button" data-run="active">
-        <strong>Activa (mixta)</strong><span>enviado / recibido</span>
-      </button>
-      <button type="button" data-run="read">
-        <strong>Recibido y leído</strong><span>timestamps visibles</span>
-      </button>
-      <button type="button" data-run="simulation">
-        <strong>Simulación exitosa</strong><span>feedback verde</span>
-      </button>
-      <button type="button" data-run="simulation-error">
-        <strong>Simulación fallida</strong><span>feedback rojo</span>
-      </button>
-      <button type="button" data-run="abort-confirm">
-        <strong>Confirmar aborto</strong><span>diálogo destructivo</span>
-      </button>
-      <button type="button" data-run="abort-pending">
-        <strong>Aborto en proceso</strong
-        ><span>confirma para ver el spinner</span>
-      </button>
-      <button type="button" data-run="simulation-pending">
-        <strong>Simulación en proceso</strong
-        ><span>confirma para ver el spinner</span>
-      </button>
-      <button type="button" data-run="abort-success">
-        <strong>Aborto exitoso</strong><span>feedback de éxito</span>
-      </button>
-      <button type="button" data-run="abort-error">
-        <strong>Aborto fallido</strong><span>feedback de error</span>
-      </button>
-      <button type="button" data-run="geolocation-denied">
-        <strong>Geolocalización denegada</strong
-        ><span>fallback telefónico</span>
-      </button>
-      <button type="button" data-run="activate-error">
-        <strong>Error al activar</strong><span>alerta + reintento</span>
-      </button>
-      <button type="button" data-run="session-error">
-        <strong>Error de sesión</strong><span>recarga con error de sesión</span>
-      </button>
-      <button type="button" data-run="resume">
-        <strong>Emergencia en curso</strong><span>notificación naranja</span>
-      </button>
-      <button type="button" data-run="failed-messages">
-        <strong>Mensajes fallidos</strong><span>filas rojas</span>
-      </button>
-      <button type="button" data-run="credits-full">
-        <strong>Historial con datos</strong
-        ><span>alertas, recargas y reembolsos</span>
-      </button>
-      <button type="button" data-run="credits-zero">
-        <strong>Saldo en cero</strong><span>0 rondas y 0 mensajes</span>
-      </button>
-      <button type="button" data-run="credits-empty">
-        <strong>Historial vacío</strong><span>sin movimientos</span>
-      </button>
-      <button type="button" data-run="credits-error">
-        <strong>Créditos no disponibles</strong
-        ><span>error al leer el saldo</span>
-      </button>
-      <button type="button" data-run="skeleton-details">
-        <strong>Skeleton: detalles</strong
-        ><span>saldo e historial con 20 s de espera</span>
-      </button>
-      <button type="button" data-run="skeleton-history">
-        <strong>Skeleton: historial</strong
-        ><span>saldo listo, historial con 20 s de espera</span>
-      </button>
-      <button type="button" data-run="reset">
-        <strong>Reiniciar</strong><span>escenario default</span>
-      </button>
-    </div>
+    <section class="lab-section">
+      <h2>Panel</h2>
+      <p>Estados base del panel, sesión, geolocalización y activación.</p>
+      <div class="lab-grid">
+        <button type="button" data-run="idle">
+          <strong>Idle</strong><span>pregunta + ilustración</span>
+        </button>
+        <button type="button" data-run="activating">
+          <strong>Activando</strong><span>botones deshabilitados</span>
+        </button>
+        <button type="button" data-run="resume">
+          <strong>Emergencia en curso</strong><span>notificación naranja</span>
+        </button>
+        <button type="button" data-run="session-error">
+          <strong>Error de sesión</strong
+          ><span>recarga con error de sesión</span>
+        </button>
+        <button type="button" data-run="activate-error">
+          <strong>Error al activar</strong><span>alerta + reintento</span>
+        </button>
+        <button type="button" data-run="geolocation-denied">
+          <strong>Geolocalización denegada</strong
+          ><span>fallback telefónico</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="lab-section">
+      <h2>Emergencias</h2>
+      <p>Estados de la emergencia activa, simulacros, abortos y mensajes.</p>
+      <div class="lab-grid">
+        <button type="button" data-run="active">
+          <strong>Activa (mixta)</strong><span>enviado / recibido</span>
+        </button>
+        <button type="button" data-run="read">
+          <strong>Recibido y leído</strong><span>timestamps visibles</span>
+        </button>
+        <button type="button" data-run="failed-messages">
+          <strong>Mensajes fallidos</strong><span>filas rojas</span>
+        </button>
+        <button type="button" data-run="simulation">
+          <strong>Simulación exitosa</strong><span>feedback verde</span>
+        </button>
+        <button type="button" data-run="simulation-error">
+          <strong>Simulación fallida</strong><span>feedback rojo</span>
+        </button>
+        <button type="button" data-run="simulation-pending">
+          <strong>Simulación en proceso</strong
+          ><span>confirma para ver el spinner</span>
+        </button>
+        <button type="button" data-run="abort-confirm">
+          <strong>Confirmar aborto</strong><span>diálogo destructivo</span>
+        </button>
+        <button type="button" data-run="abort-pending">
+          <strong>Aborto en proceso</strong
+          ><span>confirma para ver el spinner</span>
+        </button>
+        <button type="button" data-run="abort-success">
+          <strong>Aborto exitoso</strong><span>feedback de éxito</span>
+        </button>
+        <button type="button" data-run="abort-error">
+          <strong>Aborto fallido</strong><span>feedback de error</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="lab-section">
+      <h2>Créditos</h2>
+      <p>Saldo, historial, errores y esqueletos de carga.</p>
+      <div class="lab-grid">
+        <button type="button" data-run="credits-full">
+          <strong>Historial con datos</strong
+          ><span>alertas, recargas y reembolsos</span>
+        </button>
+        <button type="button" data-run="credits-zero">
+          <strong>Saldo en cero</strong><span>0 rondas y 0 mensajes</span>
+        </button>
+        <button type="button" data-run="credits-empty">
+          <strong>Historial vacío</strong><span>sin movimientos</span>
+        </button>
+        <button type="button" data-run="credits-error">
+          <strong>Créditos no disponibles</strong
+          ><span>error al leer el saldo</span>
+        </button>
+        <button type="button" data-run="skeleton-details">
+          <strong>Skeleton: detalles</strong
+          ><span>saldo e historial con 20 s de espera</span>
+        </button>
+        <button type="button" data-run="skeleton-history">
+          <strong>Skeleton: historial</strong
+          ><span>saldo listo, historial con 20 s de espera</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="lab-section">
+      <h2>Checkout</h2>
+      <p>
+        Recarga de créditos: fases del asistente, destinos de pago y todos los
+        desenlaces del pago.
+      </p>
+      <div class="lab-grid">
+        <button type="button" data-run="checkout-pricing">
+          <strong>Paquetes</strong
+          ><span>lista con un paquete seleccionable</span>
+        </button>
+        <button type="button" data-run="checkout-step-1">
+          <strong>Paso 1 · Resumen</strong
+          ><span>importe, IVA y total del BFF</span>
+        </button>
+        <button type="button" data-run="checkout-step-2">
+          <strong>Paso 2 · Facturación</strong><span>datos del comprador</span>
+        </button>
+        <button type="button" data-run="checkout-step-3-transfer">
+          <strong>Paso 3 · Transferencia</strong
+          ><span>cuenta, RIF y monto</span>
+        </button>
+        <button type="button" data-run="checkout-step-3-mobile">
+          <strong>Paso 3 · Pago móvil</strong><span>teléfono, RIF y monto</span>
+        </button>
+        <button type="button" data-run="checkout-step-3-banks">
+          <strong>Paso 3 · Varios bancos</strong
+          ><span>selector de banco destino</span>
+        </button>
+        <button type="button" data-run="checkout-step-3-missing">
+          <strong>Paso 3 · Sin destino</strong><span>riel no disponible</span>
+        </button>
+        <button type="button" data-run="checkout-destinations-error">
+          <strong>Paso 3 · Error de destinos</strong
+          ><span>reintento visible</span>
+        </button>
+        <button type="button" data-run="checkout-step-4">
+          <strong>Paso 4 · Confirmación</strong
+          ><span>banco, teléfono, fecha y referencia</span>
+        </button>
+        <button type="button" data-run="checkout-processing">
+          <strong>Procesando</strong><span>overlay de verificación</span>
+        </button>
+        <button type="button" data-run="checkout-pending">
+          <strong>Pendiente</strong><span>acreditación en curso</span>
+        </button>
+        <button type="button" data-run="checkout-success">
+          <strong>Éxito</strong><span>próximos pasos y Entendido</span>
+        </button>
+        <button type="button" data-run="checkout-refused">
+          <strong>Pago rechazado</strong><span>no coincide el monto</span>
+        </button>
+        <button type="button" data-run="checkout-conflict">
+          <strong>Conflicto</strong><span>referencia ya reclamada</span>
+        </button>
+        <button type="button" data-run="checkout-unavailable">
+          <strong>No disponible</strong><span>compra deshabilitada</span>
+        </button>
+        <button type="button" data-run="checkout-provider-down">
+          <strong>Proveedor caído</strong><span>reintento</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="lab-section">
+      <h2>General</h2>
+      <div class="lab-grid">
+        <button type="button" data-run="reset">
+          <strong>Reiniciar</strong><span>escenario default</span>
+        </button>
+      </div>
+    </section>
     <div id="emergency-root"></div>
 
     <script type="module">
@@ -266,6 +367,168 @@
         });
       }
 
+      function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      function findButton(label) {
+        return Array.from(
+          document.querySelectorAll('#emergency-root button')
+        ).find((candidate) => candidate.textContent?.trim() === label);
+      }
+
+      async function waitFor(condition, message, timeoutMs = 10000) {
+        const startedAt = Date.now();
+
+        while (Date.now() - startedAt < timeoutMs) {
+          if (condition()) {
+            return;
+          }
+
+          await sleep(50);
+        }
+
+        throw new Error(message);
+      }
+
+      function waitForText(text) {
+        return waitFor(
+          () => document.body.textContent?.includes(text) === true,
+          `Text not found: ${text}`
+        );
+      }
+
+      async function clickEnabledButton(label) {
+        await waitFor(() => {
+          const button = findButton(label);
+
+          return button !== undefined && !button.disabled;
+        }, `Enabled button not found: ${label}`);
+        await clickButton(label);
+      }
+
+      function fieldByLabel(label) {
+        const labels = Array.from(
+          document.querySelectorAll('#emergency-root label')
+        );
+        const match = labels.find(
+          (candidate) => candidate.textContent?.trim() === label
+        );
+
+        return match?.htmlFor ? document.getElementById(match.htmlFor) : null;
+      }
+
+      function setFieldValue(label, value) {
+        const element = fieldByLabel(label);
+
+        if (!element) {
+          throw new Error(`Field not found: ${label}`);
+        }
+
+        const prototype =
+          element instanceof HTMLSelectElement
+            ? HTMLSelectElement.prototype
+            : element instanceof HTMLTextAreaElement
+              ? HTMLTextAreaElement.prototype
+              : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
+
+        setter?.call(element, value);
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+        element.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+
+      function clickRadioValue(value) {
+        const input = document.querySelector(
+          `#emergency-root input[type="radio"][value="${value}"]`
+        );
+
+        if (!input) {
+          throw new Error(`Radio not found: ${value}`);
+        }
+
+        input.click();
+      }
+
+      function resetPanel() {
+        client.destroy();
+        document.getElementById('emergency-root').innerHTML = '';
+        client = mountClient();
+        window.lab.client = client;
+      }
+
+      async function openPanel(scenarioName = 'default') {
+        await setScenario(scenarioName);
+        resetPanel();
+        await client.resume();
+        client.dismissFeedback();
+        client.open('manual');
+        await sleep(100);
+      }
+
+      async function openPricing() {
+        await openPanel('default');
+        await waitFor(
+          () => document.querySelector('[data-screen="primary"]') !== null,
+          'Primary screen not ready'
+        );
+        await clickButton('Recargar');
+        await waitForText('PAQUETE 1');
+      }
+
+      async function startCheckout(scenarioName = 'default') {
+        await openPanel(scenarioName);
+        await waitFor(
+          () => document.querySelector('[data-screen="primary"]') !== null,
+          'Primary screen not ready'
+        );
+        await clickButton('Recargar');
+        await waitForText('PAQUETE 1');
+        await clickButton('Seleccionar');
+        await waitForText('Paso 1 de 4');
+      }
+
+      async function fillBilling() {
+        setFieldValue('Nombre y apellido', 'Ana Pérez');
+        setFieldValue('Número de documento', '12345678');
+        setFieldValue('Correo electrónico', 'ana@example.com');
+        setFieldValue('Teléfono', '04121231234');
+        setFieldValue('Dirección de facturación', 'Av. Principal, Caracas');
+        await clickEnabledButton('Siguiente');
+        await waitForText('Paso 3 de 4');
+      }
+
+      async function goToDestination(scenarioName = 'default') {
+        await startCheckout(scenarioName);
+        await clickButton('Siguiente');
+        await waitForText('Paso 2 de 4');
+        await fillBilling();
+      }
+
+      async function goToConfirmation(scenarioName = 'default') {
+        await goToDestination(scenarioName);
+        await clickEnabledButton('He realizado el pago');
+        await waitForText('Paso 4 de 4');
+      }
+
+      async function fillConfirmation() {
+        setFieldValue('Banco de origen', '0105');
+        setFieldValue('Referencia', '12345678');
+        setFieldValue('Teléfono de origen', '04121231234');
+      }
+
+      async function submitPayment() {
+        await fillConfirmation();
+        await clickEnabledButton('Confirmar pago');
+      }
+
+      async function waitForCheckoutStatus(status) {
+        await waitFor(
+          () => client.getState().checkout.status === status,
+          `Checkout status not reached: ${status}`
+        );
+      }
+
       const actions = {
         idle: async () => {
           await setScenario('default');
@@ -370,13 +633,84 @@
           await clickButton('Detalles');
           await clickButton('Historial de alertas');
         },
+        'checkout-pricing': () => openPricing(),
+        'checkout-step-1': async () => {
+          await startCheckout();
+        },
+        'checkout-step-2': async () => {
+          await startCheckout();
+          await clickButton('Siguiente');
+          await waitForText('Paso 2 de 4');
+        },
+        'checkout-step-3-transfer': async () => {
+          await goToDestination();
+          await waitForText('Número de cuenta');
+        },
+        'checkout-step-3-mobile': async () => {
+          await goToDestination();
+          clickRadioValue('mobile_payment');
+          await waitForText('0414 1234567');
+        },
+        'checkout-step-3-banks': async () => {
+          await goToDestination();
+          clickRadioValue('mobile_payment');
+          await waitForText('Banco destino');
+        },
+        'checkout-step-3-missing': async () => {
+          await goToDestination('checkout-destinations-empty');
+          await waitForText('Este método de pago no está disponible ahora.');
+        },
+        'checkout-destinations-error': async () => {
+          await goToDestination('checkout-destinations-error');
+          await waitForText('No pudimos cargar los datos para el pago.');
+        },
+        'checkout-step-4': async () => {
+          await goToConfirmation();
+        },
+        'checkout-processing': async () => {
+          await goToConfirmation('checkout-slow');
+          await submitPayment();
+          await sleep(400);
+        },
+        'checkout-pending': async () => {
+          await goToConfirmation('checkout-pending');
+          await submitPayment();
+          await waitForCheckoutStatus('verifying');
+          await client.refreshCheckoutStatus();
+          await waitForText('Estamos acreditando tus alertas.');
+        },
+        'checkout-success': async () => {
+          await goToConfirmation();
+          await submitPayment();
+          await waitForText('¡Recarga exitosa!');
+        },
+        'checkout-refused': async () => {
+          await goToConfirmation('checkout-refused');
+          await submitPayment();
+          await waitForText('No encontramos el pago');
+        },
+        'checkout-conflict': async () => {
+          await goToConfirmation('checkout-conflict');
+          await submitPayment();
+          await waitForText('Ese pago ya está en revisión');
+        },
+        'checkout-unavailable': async () => {
+          await goToConfirmation('checkout-unavailable');
+          await submitPayment();
+          await waitForText('Esta recarga aún no está disponible');
+        },
+        'checkout-provider-down': async () => {
+          await goToConfirmation('checkout-provider-down');
+          await submitPayment();
+          await waitForText('No pudimos verificar el pago');
+        },
         reset: async () => {
           await setScenario('default');
           location.reload();
         },
       };
 
-      document.getElementById('lab').addEventListener('click', (event) => {
+      document.addEventListener('click', (event) => {
         const button = event.target.closest('[data-run]');
 
         if (!button) {

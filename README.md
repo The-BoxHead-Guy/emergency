@@ -120,6 +120,15 @@ optional `channelPattern`, defaulting to `whatsapp.{phone}`) to subscribe
 directly to the API's channels; omit the block to stay in pull mode. The API
 publishes the events, and the BFF never holds Pusher credentials.
 
+The pricing catalog and the checkout quote come only from the BFF
+(`GET /packs`), so the library never calls the API directly and needs no second
+base URL. When the BFF sends `price_per_alert`, the pricing card shows the
+per-alert price; an absent field renders no per-alert label.
+
+The four-step checkout wizard (summary, billing, payment destinations and
+confirmation) is documented in
+[docs/features/checkout-wizard.md](docs/features/checkout-wizard.md).
+
 Invalid roots or codes do not throw into the host page. `mount()` reports a
 `configuration` error through `onEvent('emergency:failed', …)`, logs it, and
 returns an inert client.
@@ -133,6 +142,12 @@ client.ensureSession()   // POST /session once; safe to repeat
 client.resume()          // GET /current and exposes resumeAvailable
 client.refreshCredits()  // GET /credits and stores the balance
 client.loadCreditHistory(page?, perPage?) // GET /credits/history
+client.fetchPacks()      // GET /packs and stores the pricing catalog
+client.beginCheckout(displayableId) // Selects a pack and loads its quote
+client.loadPaymentDestinations(rail, bank?) // GET /checkout/payment-destinations
+client.submitCheckout(submission)   // POST /checkout and verifies the purchase
+client.refreshCheckoutStatus()      // Re-reads GET /checkout/{purchaseId}
+client.resetCheckout()   // Clears the checkout slice
 client.activate()        // Requests geolocation, then POST /activate
 client.simulate()        // Requests geolocation, then POST /simulacrum
 client.refresh()         // POST /{id}/refresh
@@ -196,17 +211,23 @@ client's own emitter, not DOM custom events.
 The client expects the emergency BFF documented in
 `packages/emergency-bff`:
 
-| Method   | Route              | Purpose                                                           |
-| -------- | ------------------ | ----------------------------------------------------------------- |
-| `GET`    | `/config`          | Initial CSRF token.                                               |
-| `POST`   | `/session`         | `{ code }` → session + rotated CSRF token.                        |
-| `GET`    | `/current`         | Active emergency for the session, if any.                         |
-| `GET`    | `/credits`         | Credit balance for the session identity.                          |
-| `GET`    | `/credits/history` | Paginated credit ledger, newest first.                            |
-| `POST`   | `/activate`        | `{ geolocation: { latitude, longitude } }`.                       |
-| `POST`   | `/simulacrum`      | `{ geolocation: { latitude, longitude } }`, no emergency created. |
-| `POST`   | `/{id}/refresh`    | Reconcile snapshot and responder statuses.                        |
-| `DELETE` | `/{id}`            | Abort, notify contacts and delete the emergency.                  |
+| Method   | Route                            | Purpose                                                           |
+| -------- | -------------------------------- | ----------------------------------------------------------------- |
+| `GET`    | `/config`                        | Initial CSRF token.                                               |
+| `POST`   | `/session`                       | `{ code }` → session + rotated CSRF token.                        |
+| `GET`    | `/current`                       | Active emergency for the session, if any.                         |
+| `GET`    | `/credits`                       | Credit balance for the session identity.                          |
+| `GET`    | `/credits/history`               | Paginated credit ledger, newest first.                            |
+| `POST`   | `/activate`                      | `{ geolocation: { latitude, longitude } }`.                       |
+| `POST`   | `/simulacrum`                    | `{ geolocation: { latitude, longitude } }`, no emergency created. |
+| `POST`   | `/{id}/refresh`                  | Reconcile snapshot and responder statuses.                        |
+| `DELETE` | `/{id}`                          | Abort, notify contacts and delete the emergency.                  |
+| `GET`    | `/packs`                         | Pack catalog with the VES quote attached to each pack.            |
+| `GET`    | `/banks`                         | Bank catalog for the origin bank.                                 |
+| `GET`    | `/checkout/config`               | Checkout flag, currency, quote TTL and tax rate.                  |
+| `GET`    | `/checkout/payment-destinations` | Active destination data per rail and bank.                        |
+| `POST`   | `/checkout`                      | Build and submit the purchase payload.                            |
+| `GET`    | `/checkout/{id}`                 | Purchase status and grant confirmation.                           |
 
 Every mutating request sends the CSRF token in `X-CSRF-Token`. The default
 strategy keeps the token in memory and updates it from `/config` and `/session`.

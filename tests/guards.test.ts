@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
   isAbortResponse,
+  isBanksResponse,
+  isCheckoutConfigResponse,
+  isCheckoutResultPayload,
+  isCheckoutStatusResponse,
   isConfigResponse,
   isCreditHistoryResponse,
   isCreditSummaryResponse,
   isCurrentResponse,
   isEmergencyResultPayload,
   isErrorEnvelope,
+  isPacksResponse,
+  isPaymentDestinationsResponse,
   isRefreshResponse,
   isSessionResponse,
 } from '@/core/guards';
+import { bffPack as pack } from '@/test/fixtures';
 
 // An older BFF still ships this key; the guard must ignore it.
 const legacyRealtime = {
@@ -211,5 +218,147 @@ describe('BFF response guards', () => {
     expect(isCreditHistoryResponse({ items: [] })).toBe(true);
     expect(isCreditHistoryResponse({ items: 'not-an-array' })).toBe(false);
     expect(isCreditHistoryResponse({})).toBe(false);
+  });
+
+  it('validates the BFF pack catalog and the checkout quote', () => {
+    expect(isPacksResponse({ packs: [pack] })).toBe(true);
+    expect(isPacksResponse({ packs: [{ ...pack, checkout: null }] })).toBe(
+      true,
+    );
+    expect(isPacksResponse({ packs: [{ ...pack, alerts: '100' }] })).toBe(
+      false,
+    );
+    expect(
+      isPacksResponse({ packs: [{ ...pack, checkout: { ready: 'yes' } }] }),
+    ).toBe(false);
+    expect(
+      isPacksResponse({
+        packs: [
+          {
+            ...pack,
+            checkout: {
+              ready: false,
+              reason: 'checkout_disabled',
+              product_id: null,
+              currency: 'VES',
+              price_usd: '7.00',
+            },
+          },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it('validates the banks and checkout config envelopes', () => {
+    expect(
+      isBanksResponse({ banks: [{ code: '0105', name: 'Mercantil' }] }),
+    ).toBe(true);
+    expect(isBanksResponse({ banks: [{ code: '0105' }] })).toBe(false);
+    expect(
+      isCheckoutConfigResponse({
+        enabled: true,
+        currency: 'VES',
+        quote_ttl: 300,
+        tax: { type: 'G', rate: '0.16' },
+      }),
+    ).toBe(true);
+    expect(
+      isCheckoutConfigResponse({
+        enabled: 'true',
+        currency: 'VES',
+        quote_ttl: 300,
+        tax: { type: 'G', rate: '0.16' },
+      }),
+    ).toBe(false);
+  });
+
+  it('validates the payment destinations envelope', () => {
+    const destination = {
+      id: 1,
+      rail: 'mobile_payment',
+      label: 'Pago móvil',
+      bank_code: '0105',
+      bank_name: 'Mercantil',
+      beneficiary: 'DataEmergencia C.A.',
+      rif: 'J-12345678-9',
+      details: { phone: '04141234567' },
+      qr_url: null,
+      is_active: true,
+      updated_at: null,
+    };
+
+    expect(isPaymentDestinationsResponse({ destinations: [destination] })).toBe(
+      true,
+    );
+    expect(isPaymentDestinationsResponse({ destinations: [] })).toBe(true);
+    expect(
+      isPaymentDestinationsResponse({
+        destinations: [{ ...destination, details: null }],
+      }),
+    ).toBe(false);
+    expect(
+      isPaymentDestinationsResponse({
+        destinations: [{ ...destination, rail: 'pago_movil' }],
+      }),
+    ).toBe(false);
+    expect(
+      isPaymentDestinationsResponse({
+        destinations: [{ ...destination, details: {} }],
+      }),
+    ).toBe(false);
+    expect(
+      isPaymentDestinationsResponse({
+        destinations: [
+          {
+            ...destination,
+            rail: 'bank_transfer',
+            details: { account_type: 'corriente' },
+          },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      isPaymentDestinationsResponse({
+        destinations: [{ ...destination, is_active: 'yes' }],
+      }),
+    ).toBe(false);
+    expect(isPaymentDestinationsResponse({ destinations: {} })).toBe(false);
+  });
+
+  it('validates checkout result and status envelopes', () => {
+    expect(
+      isCheckoutResultPayload({
+        purchase_id: 'purchase-1',
+        status: 'verified',
+        reason: null,
+        retryable: false,
+        expected_amount: null,
+        credits: null,
+      }),
+    ).toBe(true);
+    expect(
+      isCheckoutResultPayload({
+        purchase_id: 'purchase-1',
+        status: 'verified',
+      }),
+    ).toBe(false);
+    expect(
+      isCheckoutStatusResponse({
+        purchase_id: 'purchase-1',
+        status: 'verified',
+        billing: null,
+        stages: {},
+        credits: null,
+      }),
+    ).toBe(true);
+    expect(
+      isCheckoutStatusResponse({
+        purchase_id: 'purchase-1',
+        status: 'verified',
+        billing: null,
+        stages: {},
+        credits: { confirmed: 'yes' },
+      }),
+    ).toBe(false);
   });
 });

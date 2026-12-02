@@ -66,3 +66,17 @@ export function toVenezuelanE164(input: string): string | null {
 
   return `${VENEZUELA_DIALLING_CODE}${digits}`;
 }
+
+/**
+ * Builds the BFF submission form: the `58` country code plus the ten national
+ * digits, with no `+`. Returns `null` for an invalid mobile number.
+ */
+export function toVenezuelanMsisdn(input: string): string | null {
+  const digits = normalizeVenezuelanPhone(input);
+
+  if (!VENEZUELAN_MOBILE_PATTERN.test(digits)) {
+    return null;
+  }
+
+  return `${VENEZUELA_COUNTRY_CODE}${digits}`;
+}

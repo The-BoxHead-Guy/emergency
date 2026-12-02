@@ -6,6 +6,94 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
+### Added
+
+- The checkout is now a four-step wizard: order summary, billing data, payment
+  destinations and payment validation, followed by a success screen with next
+  steps. A processing overlay covers submit and verification, and the step
+  action stays gated by blur/change validation.
+- Step 3 consumes the BFF `GET /checkout/payment-destinations` contract for
+  both rails, renders distinct mobile and transfer layouts, offers per-field and
+  copy-all actions, formats the VES amount, phone and RIF, and shows the QR only
+  when the BFF provides it. Multiple banks render a destination-bank selector.
+- `EmergencyClient` gains `loadPaymentDestinations(rail, bank?)` and
+  `cancelPaymentDestinations()`; the checkout slice gains `destinations`,
+  `destinationsStatus` and `destinationsRail`, and the panel passes a credits
+  refresh action for the success screen.
+- The BFF client gains `GET /checkout/payment-destinations` with its query
+  types and runtime guard; `toCheckoutDestinations` normalizes the payload.
+- `CreditPackQuote` accepts an optional `discount`; the summary renders the
+  discount row only when the value is present and non-zero.
+- The lab is grouped into Panel, Emergencias, Créditos and Checkout sections and
+  gains checkout fixtures for every wizard step and failure, with DOM helpers
+  that fill valid data without editing code.
+- A checkout screen completes a pack purchase against the BFF: buyer and
+  payment data, transfer and pago móvil tabs, validation, success, pending,
+  refused, conflict and retryable failures, status polling and a credits
+  refresh on confirmation.
+- `EmergencyClient` gains `fetchPacks`, `beginCheckout`, `submitCheckout`,
+  `refreshCheckoutStatus` and `resetCheckout`; the store gains `pricing` and
+  `checkout` slices, and the panel receives them as screen props.
+- The BFF client gains `GET /packs`, `GET /banks`, `GET /checkout/config`,
+  `POST /checkout` and `GET /checkout/{purchaseId}`, with runtime guards for
+  every payload.
+- New exported types for the quote, banks, checkout submission and state, plus
+  the `toCheckoutBanks` and `toCreditPackQuote` normalizers.
+
+### Changed
+
+- Checkout and pricing amounts render as `Bs. 6.470,00` instead of
+  `6.470,00 VES`; the quote line reads
+  `Tipo de Cambio de Referencia Bs. {rate} · {quotedAt}` with the timestamp in
+  Venezuela local time.
+- Checkout inputs now carry placeholders, the document-type select is narrower
+  than the document number, and selects use an inset chevron.
+- The billing document type and number share one “Documento de Identidad”
+  label with both inputs side by side.
+- Checkout cards are borderless and the step action stays pinned at the bottom
+  while the wizard content scrolls.
+- Payment destination rows stack the label above the value and use an icon-only
+  copy action that switches to a check; “Copiar todos los datos” spans the full
+  width. Copying uses the async Clipboard API from `src/core/clipboard.ts`.
+- Phone validation copy now names the registered bank phone for the origin field
+  and the accepted formats for the billing phone.
+- Payment destination details are typed per rail, the rail codes live in
+  `src/core/checkout-codes.ts`, and template interpolation is shared across the
+  wizard and success screen.
+- Checkout method codes are English internally (`mobile_payment`,
+  `bank_transfer`); the BFF `payment.method` wire values remain `pago_movil`
+  and `transferencia` and are mapped once when building the submission.
+- Buyer and origin phones accept `+58…`, `04…` and `58…`; the display keeps the
+  user's format while validation and submission normalize to `58` plus ten
+  digits. Checkout validation now runs on blur and re-runs on change after the
+  first blur.
+- Pricing shows the BFF `price_per_alert` as the per-alert label when the field
+  is present; an absent value renders no label and leaves the catalog usable.
+- Pricing now reads only the BFF `GET /packs`; it shows the USD price, the VES
+  total, the exchange rate and the quote time from the BFF and never recomputes
+  money. The direct `/v2/credits/packs` client is gone.
+- `apiBaseUrl` is removed from `EmergencyConfig`: pricing no longer calls the
+  API directly and the library needs a single BFF base URL.
+- `CreditPack` now carries a `checkout` quote with the BFF amount and readiness.
+
+### Fixed
+
+- Checkout no longer renders a “Dato válido” message; valid fields only change
+  colour. The submit note is centred and the payment warning uses the intended
+  padding and font size.
+- Selects keep the shared input background, border, radius and height after the
+  inset chevron change.
+- The identity-document group uses a labelled container instead of
+  `fieldset`/`legend`, so the label-to-input gap applies consistently.
+
+### Removed
+
+- Checkout no longer collects `payer_is_buyer`, `destination_mobile_number` or
+  `issuer_customer_id`: the buyer is always the payer, and the BFF defaults the
+  flag. The payment submission omits those fields.
+
 ## [0.11.1] - 2026-11-25
 
 ### Changed

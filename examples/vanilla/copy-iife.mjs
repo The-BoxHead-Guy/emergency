@@ -21,7 +21,7 @@ if (!existsSync(source)) {
 
 copyFileSync(source, target);
 
-const map = source + '.map';
-const targetMap = target + '.map';
+const map = `${source}.map`;
+const targetMap = `${target}.map`;
 copyFileSync(map, targetMap);
 console.log(`Copied ${map} -> ${targetMap}`);

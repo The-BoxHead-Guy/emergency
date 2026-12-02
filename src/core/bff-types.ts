@@ -1,3 +1,5 @@
+import type { CheckoutMethod } from '@/core/checkout-codes';
+
 export interface ConfigResponse {
   readonly route_prefix: string;
   readonly csrf_token: string;
@@ -137,6 +139,153 @@ export interface CreditHistoryQuery {
   readonly perPage?: number;
 }
 
+export interface PackQuotePayload {
+  readonly ready: boolean;
+  readonly reason: string | null;
+  readonly product_id: number | null;
+  readonly currency: string;
+  readonly price_usd: string;
+  readonly exchange_rate: string;
+  readonly rate_source: string;
+  readonly rate_date: string | null;
+  readonly tax_type: string;
+  readonly net: string;
+  readonly tax: string;
+  readonly total: string;
+  readonly raw_total: string;
+  readonly adjustment: string;
+  readonly catalog_tax_included: boolean;
+  readonly quoted_at: string | null;
+  readonly expires_at: string | null;
+}
+
+export interface PackPayload {
+  readonly id: string;
+  readonly displayable_id: string;
+  readonly name: string;
+  readonly alerts: number;
+  readonly rounds: number;
+  readonly contacts_per_round: number;
+  readonly rounds_note: string | null;
+  readonly is_featured: boolean;
+  readonly badge_text: string | null;
+  readonly domain: string;
+  readonly price_per_alert?: string;
+  readonly checkout: PackQuotePayload | null;
+}
+
+export interface PacksResponse {
+  readonly packs: readonly PackPayload[];
+}
+
+export interface BankPayload {
+  readonly code: string;
+  readonly name: string;
+}
+
+export interface BanksResponse {
+  readonly banks: readonly BankPayload[];
+}
+
+/** Optional filters for `GET /checkout/payment-destinations`. */
+export interface PaymentDestinationsQuery {
+  readonly rail?: CheckoutMethod;
+  readonly bank?: string;
+}
+
+export interface PaymentDestinationPayload {
+  readonly id: number | string;
+  readonly rail: string;
+  readonly label: string;
+  readonly bank_code: string;
+  readonly bank_name: string;
+  readonly beneficiary: string;
+  readonly rif: string;
+  readonly details: Readonly<Record<string, unknown>>;
+  readonly qr_url: string | null;
+  readonly is_active: boolean;
+  readonly updated_at: string | null;
+}
+
+export interface PaymentDestinationsResponse {
+  readonly destinations: readonly PaymentDestinationPayload[];
+}
+
+export interface CheckoutTaxPayload {
+  readonly type: string;
+  readonly rate: string;
+}
+
+export interface CheckoutConfigResponse {
+  readonly enabled: boolean;
+  readonly currency: string;
+  readonly quote_ttl: number;
+  readonly tax: CheckoutTaxPayload;
+}
+
+export interface CheckoutBuyerPayload {
+  readonly name: string;
+  readonly document_type: string;
+  readonly document_number: string;
+  readonly email: string;
+  readonly phone: string;
+  readonly billing_address: string;
+}
+
+export interface CheckoutPaymentPayload {
+  readonly method: string;
+  readonly bank_code: string;
+  readonly bank_reference: string;
+  readonly payer_phone: string | null;
+  readonly payer_is_buyer?: boolean;
+  readonly paid_at: string;
+}
+
+export interface CheckoutRequestPayload {
+  readonly pack: string;
+  readonly quote_total: string;
+  readonly buyer: CheckoutBuyerPayload;
+  readonly payment: CheckoutPaymentPayload;
+}
+
+export interface CheckoutCreditsPayload {
+  readonly alerts: number;
+  readonly target_code: string;
+}
+
+export interface CheckoutResultPayload {
+  readonly purchase_id: string;
+  readonly status: string;
+  readonly reason: string | null;
+  readonly retryable: boolean;
+  readonly expected_amount: string | null;
+  readonly credits: CheckoutCreditsPayload | null;
+}
+
+export interface CheckoutStagePayload {
+  readonly status: string;
+  readonly attempts: number;
+  readonly finished_at: string | null;
+}
+
+export interface CheckoutStatusCreditsPayload {
+  readonly alerts: number;
+  readonly target_code: string;
+  readonly confirmed: boolean;
+  readonly balance: number | null;
+  readonly rounds: number | null;
+}
+
+export interface CheckoutStatusResponse {
+  readonly purchase_id: string;
+  readonly status: string;
+  readonly billing: CheckoutStagePayload | null;
+  readonly stages: {
+    readonly recharge?: CheckoutStagePayload | null;
+  };
+  readonly credits: CheckoutStatusCreditsPayload | null;
+}
+
 export interface ErrorEnvelope {
   readonly error: {
     readonly code: string;
@@ -155,7 +304,13 @@ export type BffClientMethod =
   | 'simulacrum'
   | 'refresh'
   | 'abort'
-  | 'config';
+  | 'config'
+  | 'packs'
+  | 'banks'
+  | 'checkoutConfig'
+  | 'paymentDestinations'
+  | 'submitCheckout'
+  | 'fetchCheckoutStatus';
 
 export interface BffClient {
   config(signal?: AbortSignal): Promise<ConfigResponse>;
@@ -178,5 +333,20 @@ export interface BffClient {
   ): Promise<EmergencyResultPayload>;
   refresh(emergencyId: string, signal?: AbortSignal): Promise<RefreshResponse>;
   abort(emergencyId: string, signal?: AbortSignal): Promise<AbortResponse>;
+  packs(signal?: AbortSignal): Promise<PacksResponse>;
+  banks(signal?: AbortSignal): Promise<BanksResponse>;
+  checkoutConfig(signal?: AbortSignal): Promise<CheckoutConfigResponse>;
+  paymentDestinations(
+    query?: PaymentDestinationsQuery,
+    signal?: AbortSignal,
+  ): Promise<PaymentDestinationsResponse>;
+  submitCheckout(
+    request: CheckoutRequestPayload,
+    signal?: AbortSignal,
+  ): Promise<CheckoutResultPayload>;
+  fetchCheckoutStatus(
+    purchaseId: string,
+    signal?: AbortSignal,
+  ): Promise<CheckoutStatusResponse>;
   destroy(): void;
 }

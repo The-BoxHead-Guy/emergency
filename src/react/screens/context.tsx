@@ -53,7 +53,7 @@ function filtersEqual(
   first: EmergencyScreenParams,
   second: EmergencyScreenParams,
 ): boolean {
-  return first.filter === second.filter;
+  return first.filter === second.filter && first.packId === second.packId;
 }
 
 export function EmergencyScreenProvider({

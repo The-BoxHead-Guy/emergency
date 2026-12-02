@@ -6,13 +6,21 @@ import axios, {
 import type {
   AbortResponse,
   ActivateRequest,
+  BanksResponse,
   BffClient,
+  CheckoutConfigResponse,
+  CheckoutRequestPayload,
+  CheckoutResultPayload,
+  CheckoutStatusResponse,
   ConfigResponse,
   CreditHistoryQuery,
   CreditHistoryResponse,
   CreditSummaryResponse,
   CurrentResponse,
   EmergencyResultPayload,
+  PacksResponse,
+  PaymentDestinationsQuery,
+  PaymentDestinationsResponse,
   RefreshResponse,
   SessionResponse,
   SimulacrumRequest,
@@ -21,12 +29,18 @@ import { createEmergencyError, isEmergencyErrorCode } from '@/core/errors';
 import { isRecord } from '@/core/guards';
 import {
   isAbortResponse,
+  isBanksResponse,
+  isCheckoutConfigResponse,
+  isCheckoutResultPayload,
+  isCheckoutStatusResponse,
   isConfigResponse,
   isCreditHistoryResponse,
   isCreditSummaryResponse,
   isCurrentResponse,
   isEmergencyResultPayload,
   isErrorEnvelope,
+  isPacksResponse,
+  isPaymentDestinationsResponse,
   isRefreshResponse,
   isSessionResponse,
 } from '@/core/guards';
@@ -507,6 +521,69 @@ export function createBffClient(options: BffClientOptions): BffClient {
       return execute(
         { method: 'DELETE', url: `/${encodeURIComponent(emergencyId)}` },
         isAbortResponse,
+        signal,
+      );
+    },
+
+    async packs(signal?: AbortSignal): Promise<PacksResponse> {
+      return execute({ method: 'GET', url: '/packs' }, isPacksResponse, signal);
+    },
+
+    async banks(signal?: AbortSignal): Promise<BanksResponse> {
+      return execute({ method: 'GET', url: '/banks' }, isBanksResponse, signal);
+    },
+
+    async checkoutConfig(
+      signal?: AbortSignal,
+    ): Promise<CheckoutConfigResponse> {
+      return execute(
+        { method: 'GET', url: '/checkout/config' },
+        isCheckoutConfigResponse,
+        signal,
+      );
+    },
+
+    async paymentDestinations(
+      query: PaymentDestinationsQuery = {},
+      signal?: AbortSignal,
+    ): Promise<PaymentDestinationsResponse> {
+      return execute(
+        {
+          method: 'GET',
+          url: '/checkout/payment-destinations',
+          params: {
+            ...(query.rail === undefined ? {} : { rail: query.rail }),
+            ...(query.bank === undefined || query.bank === ''
+              ? {}
+              : { bank: query.bank }),
+          },
+        },
+        isPaymentDestinationsResponse,
+        signal,
+      );
+    },
+
+    async submitCheckout(
+      request: CheckoutRequestPayload,
+      signal?: AbortSignal,
+    ): Promise<CheckoutResultPayload> {
+      return execute(
+        { method: 'POST', url: '/checkout', data: request },
+        isCheckoutResultPayload,
+        signal,
+      );
+    },
+
+    async fetchCheckoutStatus(
+      purchaseId: string,
+      signal?: AbortSignal,
+    ): Promise<CheckoutStatusResponse> {
+      return execute(
+        {
+          method: 'GET',
+          url: `/checkout/${encodeURIComponent(purchaseId)}`,
+        },
+        isCheckoutStatusResponse,
         signal,
       );
     },

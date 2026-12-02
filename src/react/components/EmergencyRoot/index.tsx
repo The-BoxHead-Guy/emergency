@@ -22,6 +22,8 @@ export function EmergencyRoot() {
   const geolocationError = useEmergencyStore((state) => state.geolocationError);
   const contactPhone = useEmergencyStore((state) => state.contactPhone);
   const credits = useEmergencyStore((state) => state.credits);
+  const pricing = useEmergencyStore((state) => state.pricing);
+  const checkout = useEmergencyStore((state) => state.checkout);
   const lastError = useEmergencyStore((state) => state.lastError);
   const abortResult = useEmergencyStore((state) => state.abortResult);
   const simulationResult = useEmergencyStore((state) => state.simulationResult);
@@ -64,6 +66,8 @@ export function EmergencyRoot() {
         responders={responders}
         refreshing={phase.kind === 'refreshing'}
         credits={credits}
+        pricing={pricing}
+        checkout={checkout}
         geolocationError={geolocationError}
         contactPhone={contactPhone}
         activationError={activationError}
@@ -94,6 +98,15 @@ export function EmergencyRoot() {
           void client.simulate();
         }}
         onSetContactPhone={(phone) => client.setContactPhone(phone)}
+        onBeginCheckout={(displayableId) => client.beginCheckout(displayableId)}
+        onLoadPaymentDestinations={(rail, bank) =>
+          client.loadPaymentDestinations(rail, bank)
+        }
+        onCancelPaymentDestinations={() => client.cancelPaymentDestinations()}
+        onRefreshCredits={() => client.refreshCredits()}
+        onSubmitCheckout={(submission) => client.submitCheckout(submission)}
+        onRefreshCheckout={() => client.refreshCheckoutStatus()}
+        onResetCheckout={() => client.resetCheckout()}
       />
     </>
   );

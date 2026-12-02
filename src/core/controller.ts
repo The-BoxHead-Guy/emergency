@@ -1,4 +1,9 @@
+import type {
+  CheckoutRequestPayload,
+  CheckoutStatusResponse,
+} from '@/core/bff-types';
 import { createBffClient } from '@/core/bff-client';
+import { createCreditPacksClient } from '@/core/credit-packs-client';
 import { isRecord } from '@/core/guards';
 import { copy } from '@/core/copy';
 import { createEmergencyError, toEmergencyError } from '@/core/errors';
@@ -16,6 +21,9 @@ import {
 import {
   createCreditsState,
   creditHistoryPage,
+  findCreditPack,
+  toCheckoutBanks,
+  toCheckoutDestinations,
   toCreditHistoryPage,
   toCreditSummary,
 } from '@/core/credits';
@@ -26,9 +34,18 @@ import {
   type RealtimeSubscription,
 } from '@/core/realtime';
 import { canTransition } from '@/core/state-machine';
-import { createEmergencyStore, type EmergencyStore } from '@/core/store';
+import {
+  createCheckoutState,
+  createEmergencyStore,
+  createPricingState,
+  type EmergencyStore,
+} from '@/core/store';
 import type {
   AbortResult,
+  CheckoutFailureKind,
+  CheckoutMethod,
+  CheckoutState,
+  CheckoutSubmission,
   CreditsFetchOptions,
   EmergencyClient,
   EmergencyClientState,
@@ -42,6 +59,7 @@ import type {
   MessageKind,
   PanelCloseReason,
   PanelOpenReason,
+  PricingState,
   RealtimeStatus,
   Responder,
   SimulationResult,
@@ -49,6 +67,8 @@ import type {
 
 const MAX_MESSAGES = 20;
 const RECONCILE_THROTTLE_MS = 1500;
+const DEFAULT_CHECKOUT_POLL_DELAYS_MS = [2000, 3000, 5000, 8000, 10000];
+const CHECKOUT_POLL_BUDGET_MS = 120000;
 
 export interface EmergencyControllerDeps {
   readonly config: EmergencyConfig;
@@ -56,6 +76,12 @@ export interface EmergencyControllerDeps {
   readonly geolocation?: GeolocationProvider;
   readonly realtime?: RealtimeProvider;
   readonly events?: EmergencyEventEmitter;
+  /** Delays between purchase status polls. */
+  readonly checkoutPollDelaysMs?: readonly number[];
+  /** Maximum time spent polling a purchase status. */
+  readonly checkoutPollBudgetMs?: number;
+  /** Pack catalog client; the default reads the BFF. */
+  readonly packs?: ReturnType<typeof createCreditPacksClient>;
 }
 
 export interface EmergencyController {
@@ -95,8 +121,22 @@ export function createEmergencyController(
   const realtimeProvider = deps.realtime ?? createPusherRealtimeProvider();
   const events = deps.events ?? createEventEmitter();
   const store = createEmergencyStore(config);
+  const packsClient =
+    deps.packs ??
+    createCreditPacksClient({
+      bffBaseUrl: config.bffBaseUrl,
+      timeoutMs: config.requestTimeoutMs,
+    });
+  const checkoutPollDelaysMs =
+    deps.checkoutPollDelaysMs ?? DEFAULT_CHECKOUT_POLL_DELAYS_MS;
+  const checkoutPollBudgetMs =
+    deps.checkoutPollBudgetMs ?? CHECKOUT_POLL_BUDGET_MS;
 
   let sessionPromise: Promise<void> | null = null;
+  let packsRequest: Promise<void> | null = null;
+  let checkoutPollTimer: ReturnType<typeof setTimeout> | null = null;
+  let checkoutPollToken = 0;
+  let destinationsToken = 0;
   let creditsRequest: Promise<void> | null = null;
   let historyRequest: Promise<void> | null = null;
   let refreshing = false;
@@ -114,6 +154,14 @@ export function createEmergencyController(
 
   function patchCredits(partial: Partial<CreditsState>): void {
     patch({ credits: { ...get().credits, ...partial } });
+  }
+
+  function patchPricing(partial: Partial<PricingState>): void {
+    patch({ pricing: { ...get().pricing, ...partial } });
+  }
+
+  function patchCheckout(partial: Partial<CheckoutState>): void {
+    patch({ checkout: { ...get().checkout, ...partial } });
   }
 
   async function performCreditsFetch(
@@ -940,6 +988,546 @@ export function createEmergencyController(
     }
   }
 
+  async function performPacksFetch(
+    options: CreditsFetchOptions,
+  ): Promise<void> {
+    const silent = options.silent === true;
+
+    if (!silent) {
+      patchPricing({ status: 'loading', error: null });
+    }
+
+    try {
+      const [packs] = await Promise.all([
+        packsClient.fetchCreditPacks(),
+        bff.checkoutConfig().then(
+          (config) => {
+            if (!get().destroyed) {
+              patchCheckout({ config });
+            }
+          },
+          () => undefined,
+        ),
+      ]);
+
+      if (get().destroyed) {
+        return;
+      }
+
+      patchPricing({ status: 'ready', packs, error: null });
+    } catch (error) {
+      if (get().destroyed) {
+        return;
+      }
+
+      if (silent && get().pricing.packs.length > 0) {
+        return;
+      }
+
+      patchPricing({
+        status: 'error',
+        error: toEmergencyError(error, 'network'),
+      });
+    }
+  }
+
+  function fetchPacks(options: CreditsFetchOptions = {}): Promise<void> {
+    if (get().destroyed) {
+      return Promise.resolve();
+    }
+
+    if (packsRequest) {
+      return packsRequest;
+    }
+
+    packsRequest = performPacksFetch(options).finally(() => {
+      packsRequest = null;
+    });
+
+    return packsRequest;
+  }
+
+  function stopCheckoutPolling(): void {
+    checkoutPollToken += 1;
+
+    if (checkoutPollTimer !== null) {
+      clearTimeout(checkoutPollTimer);
+      checkoutPollTimer = null;
+    }
+  }
+
+  function checkoutFailureKind(code: string): CheckoutFailureKind {
+    switch (code) {
+      case 'checkout_validation_failed':
+      case 'validation_failed':
+        return 'validation';
+      case 'payment_mismatch':
+      case 'payment_not_found':
+      case 'payment_not_settled':
+        return 'refused';
+      case 'payment_already_claimed':
+        return 'conflict';
+      case 'checkout_not_available':
+      case 'pack_unavailable':
+      case 'currency_unsupported':
+      case 'delivery_limit':
+        return 'unavailable';
+      case 'quote_expired':
+        return 'expired';
+      case 'purchase_not_found':
+      case 'status_not_allowed':
+        return 'status';
+      default:
+        return 'retryable';
+    }
+  }
+
+  function applyCheckoutError(error: EmergencyError): void {
+    stopCheckoutPolling();
+    patchCheckout({
+      status: 'error',
+      error,
+      failureKind: checkoutFailureKind(error.code),
+    });
+    events.emit('emergency:failed', { error, operation: 'checkout' });
+  }
+
+  function findQuote(displayableId: string) {
+    return findCreditPack(get().pricing.packs, displayableId)?.checkout ?? null;
+  }
+
+  function quoteIsFresh(expiresAt: string | null): boolean {
+    if (expiresAt === null) {
+      return true;
+    }
+
+    const parsed = Date.parse(expiresAt);
+
+    return Number.isNaN(parsed) || parsed > Date.now();
+  }
+
+  async function resolveFreshQuote(displayableId: string) {
+    let quote = findQuote(displayableId);
+
+    if (quote !== null && quoteIsFresh(quote.expiresAt)) {
+      return quote;
+    }
+
+    packsClient.clearCache();
+    await fetchPacks({ silent: true });
+    quote = findQuote(displayableId);
+
+    return quote !== null && quoteIsFresh(quote.expiresAt) ? quote : null;
+  }
+
+  async function fetchCheckoutBanks(): Promise<void> {
+    patchCheckout({ banksStatus: 'loading' });
+
+    try {
+      const response = await bff.banks();
+
+      if (get().destroyed) {
+        return;
+      }
+
+      patchCheckout({
+        banks: toCheckoutBanks(response),
+        banksStatus: 'ready',
+      });
+    } catch {
+      if (get().destroyed) {
+        return;
+      }
+
+      patchCheckout({ banksStatus: 'error' });
+    }
+  }
+
+  function loadCheckoutConfig() {
+    return bff.checkoutConfig();
+  }
+
+  async function loadPaymentDestinations(
+    rail: CheckoutMethod,
+    bank?: string,
+  ): Promise<void> {
+    if (get().destroyed) {
+      return;
+    }
+
+    const token = destinationsToken + 1;
+
+    destinationsToken = token;
+    patchCheckout({ destinationsStatus: 'loading' });
+
+    try {
+      const response = await bff.paymentDestinations({ rail, bank });
+
+      if (get().destroyed || token !== destinationsToken) {
+        return;
+      }
+
+      patchCheckout({
+        destinations: toCheckoutDestinations(response),
+        destinationsStatus: 'ready',
+        destinationsRail: rail,
+      });
+    } catch {
+      if (get().destroyed || token !== destinationsToken) {
+        return;
+      }
+
+      patchCheckout({
+        destinations: [],
+        destinationsStatus: 'error',
+        destinationsRail: rail,
+      });
+    }
+  }
+
+  function cancelPaymentDestinations(): void {
+    destinationsToken += 1;
+
+    if (get().checkout.destinationsStatus === 'loading') {
+      patchCheckout({
+        destinations: [],
+        destinationsStatus: 'idle',
+        destinationsRail: null,
+      });
+    }
+  }
+
+  async function beginCheckout(displayableId: string): Promise<boolean> {
+    if (get().destroyed) {
+      return false;
+    }
+
+    await ensureSession();
+
+    if (!get().sessionReady) {
+      return false;
+    }
+
+    if (get().pricing.packs.length === 0) {
+      await fetchPacks();
+    }
+
+    const quote = await resolveFreshQuote(displayableId);
+    const pack = findCreditPack(get().pricing.packs, displayableId);
+    const packId = pack?.displayableId ?? displayableId;
+
+    let config = get().checkout.config;
+
+    if (config === null) {
+      try {
+        config = await loadCheckoutConfig();
+      } catch {
+        config = null;
+      }
+    }
+
+    stopCheckoutPolling();
+    destinationsToken += 1;
+    patchCheckout({
+      ...createCheckoutState(),
+      packId,
+      quote,
+      config,
+    });
+
+    if (quote === null) {
+      applyCheckoutError(
+        createEmergencyError(
+          'pack_unavailable',
+          'El paquete no está disponible para compra.',
+        ),
+      );
+
+      return false;
+    }
+
+    if (!quote.ready) {
+      applyCheckoutError(
+        createEmergencyError(
+          'pack_unavailable',
+          quote.reason === 'product_not_configured'
+            ? 'Este paquete aún no tiene un producto de compra configurado.'
+            : 'La compra de paquetes está deshabilitada.',
+        ),
+      );
+
+      return false;
+    }
+
+    if (config !== null && !config.enabled) {
+      applyCheckoutError(
+        createEmergencyError(
+          'checkout_not_available',
+          'Esta recarga aún no está disponible.',
+        ),
+      );
+
+      return false;
+    }
+
+    void fetchCheckoutBanks();
+
+    return true;
+  }
+
+  function toCheckoutPayload(
+    submission: CheckoutSubmission,
+    quoteTotal: string,
+  ): CheckoutRequestPayload {
+    const { buyer, payment } = submission;
+
+    return {
+      pack: submission.pack,
+      quote_total: quoteTotal,
+      buyer: {
+        name: buyer.name,
+        document_type: buyer.documentType,
+        document_number: buyer.documentNumber,
+        email: buyer.email,
+        phone: buyer.phone,
+        billing_address: buyer.billingAddress,
+      },
+      payment: {
+        method: payment.method,
+        bank_code: payment.bankCode,
+        bank_reference: payment.bankReference,
+        payer_phone: payment.payerPhone,
+        paid_at: payment.paidAt,
+      },
+    };
+  }
+
+  function checkoutIsConfirmed(status: CheckoutStatusResponse): boolean {
+    return (
+      status.credits?.confirmed === true ||
+      status.status === 'verified' ||
+      status.stages.recharge?.status === 'succeeded'
+    );
+  }
+
+  async function finalizeCheckout(
+    detail: CheckoutStatusResponse | null,
+  ): Promise<void> {
+    if (detail !== null) {
+      patchCheckout({ statusDetail: detail });
+    }
+
+    await fetchCredits();
+
+    if (get().destroyed) {
+      return;
+    }
+
+    patchCheckout({
+      status: 'success',
+      error: null,
+      failureKind: null,
+    });
+  }
+
+  function scheduleCheckoutPoll(
+    purchaseId: string,
+    token: number,
+    index: number,
+    elapsed: number,
+  ): void {
+    const delay =
+      checkoutPollDelaysMs[index] ??
+      checkoutPollDelaysMs[checkoutPollDelaysMs.length - 1] ??
+      10000;
+
+    checkoutPollTimer = setTimeout(() => {
+      checkoutPollTimer = null;
+
+      if (get().destroyed || token !== checkoutPollToken) {
+        return;
+      }
+
+      void pollCheckout(purchaseId, token, index + 1, elapsed + delay);
+    }, delay);
+  }
+
+  async function pollCheckout(
+    purchaseId: string,
+    token: number,
+    index: number,
+    elapsed: number,
+  ): Promise<void> {
+    if (get().destroyed || token !== checkoutPollToken) {
+      return;
+    }
+
+    try {
+      const detail = await bff.fetchCheckoutStatus(purchaseId);
+
+      if (get().destroyed || token !== checkoutPollToken) {
+        return;
+      }
+
+      patchCheckout({ statusDetail: detail });
+
+      if (checkoutIsConfirmed(detail)) {
+        await finalizeCheckout(detail);
+
+        return;
+      }
+    } catch (error) {
+      if (get().destroyed || token !== checkoutPollToken) {
+        return;
+      }
+
+      const normalized = toEmergencyError(error, 'network');
+      const kind = checkoutFailureKind(normalized.code);
+
+      if (kind === 'status') {
+        applyCheckoutError(normalized);
+
+        return;
+      }
+    }
+
+    if (elapsed >= checkoutPollBudgetMs) {
+      patchCheckout({ status: 'pending', error: null });
+
+      return;
+    }
+
+    scheduleCheckoutPoll(purchaseId, token, index, elapsed);
+  }
+
+  function startCheckoutPolling(purchaseId: string): void {
+    stopCheckoutPolling();
+    const token = checkoutPollToken;
+
+    scheduleCheckoutPoll(purchaseId, token, 0, 0);
+  }
+
+  async function submitCheckout(submission: CheckoutSubmission): Promise<void> {
+    if (get().destroyed) {
+      return;
+    }
+
+    const status = get().checkout.status;
+
+    if (status === 'submitting' || status === 'verifying') {
+      return;
+    }
+
+    patchCheckout({
+      status: 'submitting',
+      packId: submission.pack,
+      result: null,
+      statusDetail: null,
+      error: null,
+      failureKind: null,
+    });
+
+    const quote = findQuote(submission.pack);
+
+    if (quote === null || !quoteIsFresh(quote.expiresAt)) {
+      applyCheckoutError(
+        createEmergencyError(
+          'quote_expired',
+          'La cotización cambió. Actualiza el paquete e intenta de nuevo.',
+        ),
+      );
+
+      return;
+    }
+
+    patchCheckout({ quote });
+
+    try {
+      const result = await bff.submitCheckout(
+        toCheckoutPayload(submission, quote.total),
+      );
+
+      if (get().destroyed) {
+        return;
+      }
+
+      patchCheckout({ result });
+
+      if (result.status === 'verified') {
+        patchCheckout({ status: 'verifying' });
+
+        try {
+          const detail = await bff.fetchCheckoutStatus(result.purchase_id);
+
+          if (checkoutIsConfirmed(detail)) {
+            await finalizeCheckout(detail);
+
+            return;
+          }
+
+          patchCheckout({ statusDetail: detail });
+        } catch {
+          await finalizeCheckout(null);
+
+          return;
+        }
+
+        startCheckoutPolling(result.purchase_id);
+
+        return;
+      }
+
+      patchCheckout({ status: 'verifying' });
+      startCheckoutPolling(result.purchase_id);
+    } catch (error) {
+      if (get().destroyed) {
+        return;
+      }
+
+      applyCheckoutError(toEmergencyError(error, 'network'));
+    }
+  }
+
+  async function refreshCheckoutStatus(): Promise<void> {
+    const current = get().checkout;
+    const purchaseId =
+      current.result?.purchase_id ?? current.statusDetail?.purchase_id;
+
+    if (get().destroyed || purchaseId === undefined) {
+      return;
+    }
+
+    try {
+      const detail = await bff.fetchCheckoutStatus(purchaseId);
+
+      if (get().destroyed) {
+        return;
+      }
+
+      if (checkoutIsConfirmed(detail)) {
+        await finalizeCheckout(detail);
+      } else {
+        patchCheckout({
+          status: 'pending',
+          statusDetail: detail,
+          error: null,
+        });
+      }
+    } catch (error) {
+      if (get().destroyed) {
+        return;
+      }
+
+      applyCheckoutError(toEmergencyError(error, 'network'));
+    }
+  }
+
+  function resetCheckout(): void {
+    stopCheckoutPolling();
+    destinationsToken += 1;
+    patchCheckout(createCheckoutState());
+  }
+
   function open(reason: PanelOpenReason = 'manual'): void {
     if (get().destroyed) {
       return;
@@ -1014,6 +1602,7 @@ export function createEmergencyController(
     }
 
     removeReconcileListeners();
+    stopCheckoutPolling();
 
     if (reconcileTimer !== null) {
       clearTimeout(reconcileTimer);
@@ -1036,6 +1625,8 @@ export function createEmergencyController(
       failures: [],
       messages: [],
       credits: createCreditsState(),
+      pricing: createPricingState(),
+      checkout: createCheckoutState(),
       lastError: null,
       geolocation: null,
       geolocationError: null,
@@ -1063,6 +1654,13 @@ export function createEmergencyController(
     refreshCredits: (options) => fetchCredits(options),
     loadCreditHistory: (page, perPage, options) =>
       fetchCreditHistory(page, perPage, options),
+    fetchPacks: (options) => fetchPacks(options),
+    beginCheckout,
+    loadPaymentDestinations,
+    cancelPaymentDestinations,
+    submitCheckout,
+    refreshCheckoutStatus,
+    resetCheckout,
     dismissResume: () => patch({ resumeAvailable: false }),
     activate,
     simulate,

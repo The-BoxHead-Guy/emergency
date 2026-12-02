@@ -3,6 +3,7 @@ import { createEmergencyController } from '@/core/controller';
 import { validateConfig } from '@/core/config';
 import { createCreditsState } from '@/core/credits';
 import { createEmergencyError } from '@/core/errors';
+import { createCheckoutState, createPricingState } from '@/core/store';
 import { EMERGENCY_EVENT_NAMES } from '@/core/events';
 import { installEmergencyFonts } from '@/core/fonts';
 import { EmergencyRoot } from '@/react/components/EmergencyRoot';
@@ -42,6 +43,8 @@ function createFailedClient(error: EmergencyError): EmergencyClient {
     failures: [],
     messages: [],
     credits: createCreditsState(),
+    pricing: createPricingState(),
+    checkout: createCheckoutState(),
     lastError: error,
     geolocation: null,
     geolocationError: null,
@@ -69,6 +72,13 @@ function createFailedClient(error: EmergencyError): EmergencyClient {
     resume: noopAsync,
     refreshCredits: noopAsync,
     loadCreditHistory: noopAsync,
+    fetchPacks: noopAsync,
+    beginCheckout: async () => false,
+    loadPaymentDestinations: noopAsync,
+    cancelPaymentDestinations: noop,
+    submitCheckout: noopAsync,
+    refreshCheckoutStatus: noopAsync,
+    resetCheckout: noop,
     dismissResume: noop,
     activate: noopAsync,
     simulate: noopAsync,
@@ -240,6 +250,14 @@ export function mount(options: EmergencyMountOptions): EmergencyClient {
     refreshCredits: () => client.refreshCredits(),
     loadCreditHistory: (page, perPage) =>
       client.loadCreditHistory(page, perPage),
+    fetchPacks: () => client.fetchPacks(),
+    beginCheckout: (displayableId) => client.beginCheckout(displayableId),
+    loadPaymentDestinations: (rail, bank) =>
+      client.loadPaymentDestinations(rail, bank),
+    cancelPaymentDestinations: () => client.cancelPaymentDestinations(),
+    submitCheckout: (submission) => client.submitCheckout(submission),
+    refreshCheckoutStatus: () => client.refreshCheckoutStatus(),
+    resetCheckout: () => client.resetCheckout(),
     dismissResume: () => client.dismissResume(),
     activate: () => client.activate(),
     simulate: () => client.simulate(),

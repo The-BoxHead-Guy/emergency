@@ -1,4 +1,17 @@
-import type { CreditsState } from '@/core/credits';
+import type {
+  CheckoutConfigResponse,
+  CheckoutResultPayload,
+  CheckoutStatusResponse,
+} from '@/core/bff-types';
+import type { CheckoutMethod, CheckoutWireMethod } from '@/core/checkout-codes';
+import type {
+  CheckoutBank,
+  CreditPack,
+  CreditPackQuote,
+  CreditsState,
+} from '@/core/credits';
+
+export type { CheckoutMethod, CheckoutWireMethod } from '@/core/checkout-codes';
 
 export type EmergencyPhaseName =
   | 'idle'
@@ -98,6 +111,21 @@ export const EMERGENCY_ERROR_CODES = [
   'upstream_error',
   'internal_error',
   'emergency_error',
+  'checkout_not_available',
+  'checkout_validation_failed',
+  'pack_unavailable',
+  'quote_expired',
+  'payment_already_claimed',
+  'payment_mismatch',
+  'payment_not_found',
+  'payment_not_settled',
+  'currency_unsupported',
+  'delivery_limit',
+  'purchase_not_found',
+  'status_not_allowed',
+  'payment_provider_unavailable',
+  'quote_unavailable',
+  'exchange_rate_unavailable',
   'unknown',
 ] as const;
 
@@ -146,6 +174,112 @@ export interface EmergencyFontLoading {
 export interface CreditsFetchOptions {
   /** Keeps visible data and skips the loading state while revalidating. */
   readonly silent?: boolean;
+}
+
+/** Lifecycle of the BFF pack catalog shown by the pricing screen. */
+export type PricingStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+export interface PricingState {
+  readonly status: PricingStatus;
+  readonly packs: readonly CreditPack[];
+  readonly error: EmergencyError | null;
+}
+
+export type CheckoutStatus =
+  | 'idle'
+  | 'submitting'
+  | 'verifying'
+  | 'success'
+  | 'pending'
+  | 'error';
+
+/** Why a checkout stopped, used to choose the recovery copy and actions. */
+export type CheckoutFailureKind =
+  | 'validation'
+  | 'refused'
+  | 'conflict'
+  | 'unavailable'
+  | 'retryable'
+  | 'expired'
+  | 'status'
+  | null;
+
+export type CheckoutBanksStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+export type CheckoutDestinationsStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+export type CheckoutDocumentType = 'V' | 'E' | 'J' | 'G' | 'P' | 'C';
+
+interface CheckoutDestinationBase {
+  readonly id: number | string;
+  readonly label: string;
+  readonly bankCode: string;
+  readonly bankName: string;
+  readonly beneficiary: string;
+  readonly rif: string;
+  readonly qrUrl: string | null;
+  readonly isActive: boolean;
+  readonly updatedAt: string | null;
+}
+
+export interface CheckoutMobilePaymentDestination extends CheckoutDestinationBase {
+  readonly rail: 'mobile_payment';
+  readonly details: {
+    readonly phone: string;
+  };
+}
+
+export interface CheckoutBankTransferDestination extends CheckoutDestinationBase {
+  readonly rail: 'bank_transfer';
+  readonly details: {
+    readonly accountType: string;
+    readonly accountNumber: string;
+    readonly accountEmail: string;
+  };
+}
+
+export type CheckoutDestination =
+  | CheckoutMobilePaymentDestination
+  | CheckoutBankTransferDestination;
+
+export interface CheckoutBuyer {
+  readonly name: string;
+  readonly documentType: CheckoutDocumentType;
+  readonly documentNumber: string;
+  readonly email: string;
+  readonly phone: string;
+  readonly billingAddress: string;
+}
+
+export interface CheckoutPayment {
+  readonly method: CheckoutWireMethod;
+  readonly bankCode: string;
+  readonly bankReference: string;
+  readonly payerPhone: string | null;
+  readonly paidAt: string;
+}
+
+/** Buyer and payment data collected by the checkout screen. */
+export interface CheckoutSubmission {
+  readonly pack: string;
+  readonly buyer: CheckoutBuyer;
+  readonly payment: CheckoutPayment;
+}
+
+export interface CheckoutState {
+  readonly status: CheckoutStatus;
+  readonly packId: string | null;
+  readonly quote: CreditPackQuote | null;
+  readonly config: CheckoutConfigResponse | null;
+  readonly banks: readonly CheckoutBank[];
+  readonly banksStatus: CheckoutBanksStatus;
+  readonly destinations: readonly CheckoutDestination[];
+  readonly destinationsStatus: CheckoutDestinationsStatus;
+  readonly destinationsRail: CheckoutMethod | null;
+  readonly result: CheckoutResultPayload | null;
+  readonly statusDetail: CheckoutStatusResponse | null;
+  readonly error: EmergencyError | null;
+  readonly failureKind: CheckoutFailureKind;
 }
 
 export interface EmergencyGeolocation {
@@ -215,7 +349,8 @@ export type EmergencyOperation =
   | 'refresh'
   | 'abort'
   | 'geolocation'
-  | 'realtime';
+  | 'realtime'
+  | 'checkout';
 
 export type PanelOpenReason = 'trigger' | 'activate' | 'resume' | 'manual';
 export type PanelCloseReason =
@@ -303,6 +438,8 @@ export interface EmergencyClientState {
   readonly failures: readonly EmergencyFailure[];
   readonly messages: readonly Message[];
   readonly credits: CreditsState;
+  readonly pricing: PricingState;
+  readonly checkout: CheckoutState;
   readonly lastError: EmergencyError | null;
   readonly geolocation: EmergencyGeolocation | null;
   readonly geolocationError: EmergencyError | null;
@@ -337,6 +474,13 @@ export interface EmergencyClient {
     perPage?: number,
     options?: CreditsFetchOptions,
   ): Promise<void>;
+  fetchPacks(options?: CreditsFetchOptions): Promise<void>;
+  beginCheckout(displayableId: string): Promise<boolean>;
+  loadPaymentDestinations(rail: CheckoutMethod, bank?: string): Promise<void>;
+  cancelPaymentDestinations(): void;
+  submitCheckout(submission: CheckoutSubmission): Promise<void>;
+  refreshCheckoutStatus(): Promise<void>;
+  resetCheckout(): void;
   dismissResume(): void;
   activate(): Promise<void>;
   simulate(): Promise<void>;

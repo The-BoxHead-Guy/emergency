@@ -1,8 +1,35 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { createCreditsState } from '@/core/credits';
-import type { EmergencyClientState, EmergencyConfig } from '@/core/types';
+import type {
+  CheckoutState,
+  EmergencyClientState,
+  EmergencyConfig,
+  PricingState,
+} from '@/core/types';
 
 export type EmergencyStore = StoreApi<EmergencyClientState>;
+
+export function createPricingState(): PricingState {
+  return { status: 'idle', packs: [], error: null };
+}
+
+export function createCheckoutState(): CheckoutState {
+  return {
+    status: 'idle',
+    packId: null,
+    quote: null,
+    config: null,
+    banks: [],
+    banksStatus: 'idle',
+    destinations: [],
+    destinationsStatus: 'idle',
+    destinationsRail: null,
+    result: null,
+    statusDetail: null,
+    error: null,
+    failureKind: null,
+  };
+}
 
 export function createEmergencyStore(config: EmergencyConfig): EmergencyStore {
   return createStore<EmergencyClientState>(() => ({
@@ -16,6 +43,8 @@ export function createEmergencyStore(config: EmergencyConfig): EmergencyStore {
     failures: [],
     messages: [],
     credits: createCreditsState(),
+    pricing: createPricingState(),
+    checkout: createCheckoutState(),
     lastError: null,
     geolocation: null,
     geolocationError: null,

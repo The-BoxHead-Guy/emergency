@@ -7,6 +7,7 @@ import axios, {
 import { describe, expect, it } from 'vitest';
 import { createBffAxiosInstance, createBffClient } from '@/core/bff-client';
 import { isRecord } from '@/core/guards';
+import { bffPack } from '@/test/fixtures';
 
 function createInstance(
   handler: (
@@ -479,5 +480,216 @@ describe('createBffClient', () => {
       deleted: false,
       emergency_id: 'emg-1',
     });
+  });
+
+  it('reads the bank catalog and the checkout config', async () => {
+    const { instance, calls } = createInstance((config) => {
+      if (config.url === '/banks') {
+        return response(config, {
+          banks: [{ code: '0105', name: 'Mercantil' }],
+        });
+      }
+
+      return response(config, {
+        enabled: true,
+        currency: 'VES',
+        quote_ttl: 300,
+        tax: { type: 'G', rate: '0.16' },
+      });
+    });
+    const client = createBffClient({
+      bffBaseUrl: 'https://example.test',
+      axiosInstance: instance,
+    });
+
+    await expect(client.banks()).resolves.toMatchObject({
+      banks: [{ code: '0105', name: 'Mercantil' }],
+    });
+    await expect(client.checkoutConfig()).resolves.toMatchObject({
+      enabled: true,
+      quote_ttl: 300,
+    });
+    expect(calls[0]?.url).toBe('/banks');
+    expect(calls[1]?.url).toBe('/checkout/config');
+  });
+
+  it('submits only the browser checkout fields and reads the status', async () => {
+    const { instance, calls } = createInstance((config) => {
+      if (config.method === 'post') {
+        return response(
+          config,
+          {
+            purchase_id: 'purchase-1',
+            status: 'verified',
+            reason: null,
+            retryable: false,
+            expected_amount: null,
+            credits: { alerts: 100, target_code: 'DABC12' },
+          },
+          201,
+        );
+      }
+
+      return response(config, {
+        purchase_id: 'purchase-1',
+        status: 'verified',
+        billing: null,
+        stages: {
+          recharge: { status: 'succeeded', attempts: 1, finished_at: null },
+        },
+        credits: {
+          alerts: 100,
+          target_code: 'DABC12',
+          confirmed: true,
+          balance: 100,
+          rounds: 33,
+        },
+      });
+    });
+    const client = createBffClient({
+      bffBaseUrl: 'https://example.test',
+      axiosInstance: instance,
+    });
+    const request = {
+      pack: 'emergency-alerts-100',
+      quote_total: '6470.00',
+      buyer: {
+        name: 'Ana',
+        document_type: 'V',
+        document_number: '12345678',
+        email: 'ana@example.com',
+        phone: '584121234567',
+        billing_address: 'Caracas',
+      },
+      payment: {
+        method: 'transferencia',
+        bank_code: '0105',
+        bank_reference: '12345678',
+        payer_phone: null,
+        payer_is_buyer: true,
+        paid_at: '2026-11-26',
+      },
+    };
+
+    await expect(client.submitCheckout(request)).resolves.toMatchObject({
+      purchase_id: 'purchase-1',
+      status: 'verified',
+    });
+    await expect(
+      client.fetchCheckoutStatus('purchase-1'),
+    ).resolves.toMatchObject({
+      credits: { confirmed: true },
+    });
+
+    expect(calls[0]?.method).toBe('post');
+    expect(calls[0]?.url).toBe('/checkout');
+    expect(JSON.parse(String(calls[0]?.data))).toEqual(request);
+    expect(calls[1]?.method).toBe('get');
+    expect(calls[1]?.url).toBe('/checkout/purchase-1');
+  });
+
+  it('rejects malformed checkout payloads at the guard boundary', async () => {
+    const { instance } = createInstance((config) =>
+      response(config, { purchase_id: 'purchase-1', status: 'verified' }),
+    );
+    const client = createBffClient({
+      bffBaseUrl: 'https://example.test',
+      axiosInstance: instance,
+    });
+
+    await expect(
+      client.fetchCheckoutStatus('purchase-1'),
+    ).rejects.toMatchObject({
+      code: 'invalid_response',
+    });
+  });
+
+  it('reads the BFF pack catalog', async () => {
+    const { instance, calls } = createInstance((config) =>
+      response(config, {
+        packs: [{ ...bffPack, checkout: null }],
+      }),
+    );
+    const client = createBffClient({
+      bffBaseUrl: 'https://example.test',
+      axiosInstance: instance,
+    });
+
+    await expect(client.packs()).resolves.toMatchObject({
+      packs: [{ displayable_id: 'emergency-alerts-100' }],
+    });
+    expect(calls[0]?.url).toBe('/packs');
+  });
+
+  it('rejects a malformed pack at the guard boundary', async () => {
+    const { instance } = createInstance((config) =>
+      response(config, {
+        packs: [{ ...bffPack, alerts: '100' }],
+      }),
+    );
+    const client = createBffClient({
+      bffBaseUrl: 'https://example.test',
+      axiosInstance: instance,
+    });
+
+    await expect(client.packs()).rejects.toMatchObject({
+      code: 'invalid_response',
+    });
+  });
+
+  it('reads payment destinations with rail and bank filters', async () => {
+    const payload = {
+      destinations: [
+        {
+          id: 1,
+          rail: 'bank_transfer',
+          label: 'Transferencia',
+          bank_code: '0105',
+          bank_name: 'Mercantil',
+          beneficiary: 'DataEmergencia C.A.',
+          rif: 'J-12345678-9',
+          details: {
+            account_type: 'corriente',
+            account_number: '01050123456789012345',
+            account_email: 'pagos@dataemergencia.com',
+          },
+          qr_url: null,
+          is_active: true,
+          updated_at: null,
+        },
+      ],
+    };
+    const { instance, calls } = createInstance((config) =>
+      response(config, payload),
+    );
+    const client = createBffClient({
+      bffBaseUrl: 'https://example.test',
+      axiosInstance: instance,
+    });
+
+    await expect(
+      client.paymentDestinations({ rail: 'bank_transfer', bank: '0105' }),
+    ).resolves.toEqual(payload);
+    expect(calls[0]?.method).toBe('get');
+    expect(calls[0]?.url).toBe('/checkout/payment-destinations');
+    expect(calls[0]?.params).toEqual({
+      rail: 'bank_transfer',
+      bank: '0105',
+    });
+  });
+
+  it('omits empty destination filters and rejects malformed payloads', async () => {
+    const { instance, calls } = createInstance((config) =>
+      response(config, { destinations: { bad: true } }),
+    );
+    const client = createBffClient({
+      bffBaseUrl: 'https://example.test',
+      axiosInstance: instance,
+    });
+
+    await expect(client.paymentDestinations()).rejects.toMatchObject({
+      code: 'invalid_response',
+    });
+    expect(calls[0]?.params).toEqual({});
   });
 });

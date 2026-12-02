@@ -20,6 +20,12 @@ pnpm test
 pnpm check
 ```
 
+## Feature docs
+
+- Checkout wizard (steps, rails, phone normalization, destinations contract,
+  state machine, success copy, lab fixtures):
+  [`docs/features/checkout-wizard.md`](docs/features/checkout-wizard.md).
+
 ## Changelog
 
 - **Every change that gets committed must also add an entry to `CHANGELOG.md`.**

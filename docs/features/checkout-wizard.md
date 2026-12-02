@@ -1,0 +1,180 @@
+# Checkout wizard
+
+The credit-pack checkout is a four-step wizard inside the emergency panel. It
+replaces the previous single-screen form while keeping the same controller
+state machine, BFF contract and money rules: the library displays the BFF quote
+and destination data and submits only buyer/payment data.
+
+## Steps
+
+| #   | Internal id    | Visible title        | Action label         |
+| --- | -------------- | -------------------- | -------------------- |
+| 1   | `summary`      | Resumen              | Siguiente            |
+| 2   | `billing`      | Datos de facturación | Siguiente            |
+| 3   | `destination`  | Datos para el pago   | He realizado el pago |
+| 4   | `confirmation` | Confirma tu pago     | Confirmar pago       |
+
+The active step lives in `src/react/screens/checkout/index.tsx` and resets when
+the selected pack changes or the checkout resets. The header back arrow moves
+one step back without clearing values; on step 1 it leaves the screen.
+
+Implementation: `wizard.ts` (ids, order, labels), `CheckoutSummary.tsx`,
+`BuyerFields.tsx`, `PaymentDestinations.tsx`, `PaymentFields.tsx`,
+`ProcessingOverlay.tsx`, `SuccessNextSteps.tsx`, `CheckoutStateView.tsx`.
+
+## Step 1 — summary
+
+`CheckoutSummary` displays the pack name and alert count, the USD price with
+“IVA incluido”, then the BFF money breakdown:
+
+- `Importe` = `quote.net`
+- `Descuento` only when `quote.discount` exists and is non-zero
+- `IVA` = `quote.tax`
+- `Total a pagar` = `quote.total`
+- `Tipo de Cambio de Referencia Bs. {rate} · {quotedAt}`
+
+Amounts render as `Bs. 6.470,00` (the currency prefix comes first). The quote
+timestamp is formatted in Venezuela local time as
+`Mes DD, AAAA HH:MMAM/PM`.
+
+No money math runs in the library. The only added contract field is an optional
+`discount` on `CreditPackQuote`, mapped from the BFF payload and guarded by the
+packs guard. Formatting stays in `src/react/screens/pricing/format.ts`.
+
+## Step 2 — billing
+
+Fields: name, identity document (one “Documento de Identidad” label with the
+type and number inputs side by side), email, phone and billing address. The
+step action stays disabled until every billing field is valid.
+
+Validation runs on blur, re-runs on change only after the field was blurred,
+and clears the error as soon as the value becomes valid. Valid touched fields
+get the success outline (`emergency-checkout__input--valid`) without extra
+“valid” copy. Untouched and disabled fields never show success. `validateField`,
+`validateStep` and `validateCheckoutForm` live in `validation.ts`; the first
+invalid field receives focus after a failed form submit.
+
+## Step 3 — payment destinations
+
+The step consumes `GET /checkout/payment-destinations` from the BFF. The library
+requests only the selected rail and, optionally, a bank; it never stores
+destination accounts, reads the API origin or recomputes the amount. The amount
+shown is `quote.total`.
+
+- Rails: `mobile_payment` and `bank_transfer` (English machine values). The
+  visible labels are Spanish; the BFF supplies a `label` for the destination.
+- Mobile layout: destination bank, phone, RIF, beneficiary and amount.
+- Transfer layout: destination bank, beneficiary, RIF, account type, account
+  number, account email and amount.
+- A bank selector appears when the rail has more than one destination bank; the
+  step re-queries with the selected `bank`.
+- Every field renders its label on one line and the value with an icon-only copy
+  action below it; the icon becomes a check after a successful copy. “Copiar
+  todos los datos” spans the full card width.
+- Copying uses the async Clipboard API from `src/core/clipboard.ts`.
+- The QR image renders only when the destination has a `qr_url`.
+- A danger note reminds the buyer to pay exactly the displayed amount.
+- A missing rail or a failed request shows a disabled action or a retry card.
+
+BFF response shape (no `amount` field):
+
+```json
+{
+  "destinations": [
+    {
+      "id": 1,
+      "rail": "mobile_payment",
+      "label": "Pago móvil",
+      "bank_code": "0105",
+      "bank_name": "Mercantil",
+      "beneficiary": "DataEmergencia C.A.",
+      "rif": "J-12345678-9",
+      "details": { "phone": "04141234567" },
+      "qr_url": null,
+      "is_active": true,
+      "updated_at": "2026-11-28T09:12:44+00:00"
+    }
+  ]
+}
+```
+
+`details` is passed through per rail (`phone` for mobile;
+`account_type`, `account_number`, `account_email` for transfer). The client
+normalizes it in `toCheckoutDestinations` (`src/core/credits.ts`) behind the
+`isPaymentDestinationsResponse` guard.
+
+## Step 4 — confirmation
+
+The buyer is always the payer, so the step collects only origin bank, origin
+phone, payment date (defaults to today) and reference. `payer_is_buyer`,
+`destination_mobile_number` and `issuer_customer_id` are gone from the form,
+validation, copy and submission; the BFF defaults the payer to the buyer.
+
+On submit the existing state machine runs `submitting → verifying → success |
+pending | error`. A full-screen `ProcessingOverlay` disables back, inputs and
+step actions while `POST /checkout` and status polling are in flight. The step
+action stays pinned at the bottom of the checkout body while its content
+scrolls. API error mapping is unchanged (`validation`, `refused`, `conflict`,
+`unavailable`, `retryable`, `expired`, `status`), and every entered value
+survives a failed attempt.
+
+### Internal method vs wire values
+
+`CheckoutMethod` is the English `mobile_payment | bank_transfer` used by the
+wizard, the state and the destinations API. The pre-existing checkout
+`payment.method` wire values stay Spanish:
+
+| Internal         | Wire            |
+| ---------------- | --------------- |
+| `mobile_payment` | `pago_movil`    |
+| `bank_transfer`  | `transferencia` |
+
+The mapping happens in one place, `CHECKOUT_METHOD_WIRE` in `validation.ts`,
+when `toCheckoutSubmission` builds the BFF payment. All user-facing copy stays
+Spanish.
+
+## Phone formats
+
+Buyer phone and origin phone accept `+584121231234`, `04121231234` and
+`584121231234`. The input keeps the user’s format; validation and submission
+normalize to `58` plus ten digits through `toVenezuelanMsisdn` in
+`src/core/phone.ts`. That helper is idempotent and returns `null` for anything
+that is not a Venezuelan mobile number.
+
+## Success
+
+`SuccessNextSteps` shows the check icon, “¡Recarga exitosa!”, the granted
+alerts, the refreshed balance and the three static next steps:
+
+1. the invoice goes to the registered email;
+2. every email includes the support phone;
+3. “Nunca estarás solo.”
+
+“Entendido” resets the checkout, refreshes credits and returns to the primary
+screen. Pending purchases keep the manual refresh action from
+`CheckoutStateView`.
+
+## Controller and state
+
+- `loadPaymentDestinations(rail, bank?)` loads the step-3 data and ignores stale
+  responses after a newer request, leaving step 3, a pack change or a reset.
+- `cancelPaymentDestinations()` bumps the request token when step 3 unmounts.
+- `CheckoutState` gains `destinations` and `destinationsStatus`.
+- `CheckoutStateView` owns the success/pending/blocking-error presentation.
+- `EmergencyClient` exposes `loadPaymentDestinations`; the panel passes it to the
+  checkout screen together with a credits refresh action.
+
+## Lab
+
+`examples/vanilla/lab.html` is grouped into **Panel**, **Emergencias**,
+**Créditos**, **Checkout** and **General**. The Checkout section drives the real
+wizard through DOM helpers that fill valid billing/confirmation data. It covers
+the pricing list, steps 1–4, both rails, multiple banks, a missing rail, the
+destinations error, processing, pending, success, refused, conflict,
+unavailable and provider-down. Each fixture is reviewed at 360, 768 and 1280 px
+and reaches its named state with no uncaught JavaScript error and no API-origin
+request; the deliberate failure fixtures log the expected HTTP status.
+
+The mock (`examples/vanilla/mock-bff.mjs`) implements the matching checkout
+scenarios and the destinations route. Fixture instructions live in
+`examples/vanilla/README.md`.

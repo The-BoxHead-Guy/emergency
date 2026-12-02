@@ -1,3 +1,4 @@
+import { CheckoutScreen } from '@/react/screens/checkout';
 import { DetailsScreen } from '@/react/screens/details';
 import { HistoryScreen } from '@/react/screens/history';
 import { PreEmergencyScreen } from '@/react/screens/pre-emergency';
@@ -15,6 +16,7 @@ export const screenRegistry: Readonly<
   primary: PrimaryScreen,
   'pre-emergency': PreEmergencyScreen,
   pricing: PricingScreen,
+  checkout: CheckoutScreen,
   details: DetailsScreen,
   history: HistoryScreen,
 };

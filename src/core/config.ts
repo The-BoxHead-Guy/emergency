@@ -82,10 +82,13 @@ export function normalizeBaseUrl(baseUrl: string): string {
  * attacker-controlled base URL would leak both. Same-origin paths (`/prefix`)
  * and HTTPS are accepted; plain HTTP is only accepted for loopback hosts.
  */
-export function validateBaseUrl(baseUrl: string): string | null {
+export function validateBaseUrl(
+  baseUrl: string,
+  label = 'BFF base URL',
+): string | null {
   if (baseUrl.startsWith('/')) {
     if (baseUrl.startsWith('//')) {
-      return 'The BFF base URL must not be protocol-relative.';
+      return `The ${label} must not be protocol-relative.`;
     }
 
     return null;
@@ -96,11 +99,11 @@ export function validateBaseUrl(baseUrl: string): string | null {
   try {
     parsed = new URL(baseUrl);
   } catch {
-    return 'The BFF base URL must be an absolute URL or a same-origin path.';
+    return `The ${label} must be an absolute URL or a same-origin path.`;
   }
 
   if (parsed.username !== '' || parsed.password !== '') {
-    return 'The BFF base URL must not embed credentials.';
+    return `The ${label} must not embed credentials.`;
   }
 
   if (parsed.protocol === 'https:') {
@@ -115,7 +118,7 @@ export function validateBaseUrl(baseUrl: string): string | null {
     return null;
   }
 
-  return 'The BFF base URL must use https: (http: is only allowed for localhost).';
+  return `The ${label} must use https: (http: is only allowed for localhost).`;
 }
 
 export interface ConfigValidationResult {

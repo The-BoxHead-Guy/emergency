@@ -3,9 +3,13 @@ import { themeToCssVariables } from '@/core/mappers';
 import type { CreditsState } from '@/core/credits';
 import type {
   AbortResult,
+  CheckoutMethod,
+  CheckoutState,
+  CheckoutSubmission,
   EmergencyError,
   EmergencyTheme,
   PanelCloseReason,
+  PricingState,
   Responder,
   SimulationResult,
 } from '@/core/types';
@@ -34,6 +38,8 @@ export interface EmergencyPanelProps {
   responders: readonly Responder[];
   refreshing: boolean;
   credits: CreditsState;
+  pricing: PricingState;
+  checkout: CheckoutState;
   geolocationError: EmergencyError | null;
   contactPhone: string | null;
   activationError?: EmergencyError | null;
@@ -54,6 +60,16 @@ export interface EmergencyPanelProps {
   onConfirmAbort: () => void;
   onConfirmSimulation: () => void;
   onSetContactPhone: (phone: string | null) => void;
+  onBeginCheckout: (displayableId: string) => Promise<boolean>;
+  onLoadPaymentDestinations: (
+    rail: CheckoutMethod,
+    bank?: string,
+  ) => Promise<void>;
+  onCancelPaymentDestinations: () => void;
+  onRefreshCredits: () => Promise<void>;
+  onSubmitCheckout: (submission: CheckoutSubmission) => Promise<void>;
+  onRefreshCheckout: () => Promise<void>;
+  onResetCheckout: () => void;
 }
 
 interface ActiveScreenProps {
@@ -118,6 +134,8 @@ export function EmergencyPanel(props: EmergencyPanelProps) {
     responders,
     refreshing,
     credits,
+    pricing,
+    checkout,
     geolocationError,
     contactPhone,
     activationError,
@@ -138,6 +156,13 @@ export function EmergencyPanel(props: EmergencyPanelProps) {
     onConfirmAbort,
     onConfirmSimulation,
     onSetContactPhone,
+    onBeginCheckout,
+    onLoadPaymentDestinations,
+    onCancelPaymentDestinations,
+    onRefreshCredits,
+    onSubmitCheckout,
+    onRefreshCheckout,
+    onResetCheckout,
   } = props;
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -166,6 +191,8 @@ export function EmergencyPanel(props: EmergencyPanelProps) {
     responders,
     refreshing,
     credits,
+    pricing,
+    checkout,
     geolocationError,
     activationError,
     error,
@@ -181,6 +208,13 @@ export function EmergencyPanel(props: EmergencyPanelProps) {
     onRequestAbort,
     onRequestSimulation,
     onSetContactPhone,
+    onBeginCheckout,
+    onLoadPaymentDestinations,
+    onCancelPaymentDestinations,
+    onRefreshCredits,
+    onSubmitCheckout,
+    onRefreshCheckout,
+    onResetCheckout,
   };
 
   return (

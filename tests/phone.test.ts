@@ -5,6 +5,7 @@ import {
   normalizeVenezuelanPhone,
   sanitizeVenezuelanPhoneInput,
   toVenezuelanE164,
+  toVenezuelanMsisdn,
 } from '@/core/phone';
 
 describe('Venezuelan phone helpers', () => {
@@ -102,5 +103,35 @@ describe('Venezuelan phone helpers', () => {
   it('returns null when the number cannot be converted', () => {
     expect(toVenezuelanE164('3121301234')).toBeNull();
     expect(toVenezuelanE164('+58 412 130123')).toBeNull();
+  });
+
+  it('builds the BFF msisdn in 58 plus 10 digits form', () => {
+    expect(toVenezuelanMsisdn('+584121301234')).toBe('584121301234');
+    expect(toVenezuelanMsisdn('04121301234')).toBe('584121301234');
+    expect(toVenezuelanMsisdn('584121301234')).toBe('584121301234');
+    expect(toVenezuelanMsisdn('123')).toBeNull();
+  });
+
+  it('normalizes idempotently for 200 generated valid inputs', () => {
+    for (let index = 0; index < 200; index += 1) {
+      const digits = ((index * 7919) % 1_000_000_000)
+        .toString()
+        .padStart(9, '0');
+      const national = `4${digits}`;
+      const inputs = [
+        national,
+        `0${national}`,
+        `+58${national}`,
+        `58 ${national}`,
+      ];
+
+      for (const input of inputs) {
+        const normalized = toVenezuelanMsisdn(input);
+
+        expect(normalized).toBe(`58${national}`);
+        expect(toVenezuelanMsisdn(normalized ?? '')).toBe(normalized);
+        expect(normalized).toMatch(/^58\d{10}$/);
+      }
+    }
   });
 });

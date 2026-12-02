@@ -73,6 +73,35 @@ move a credentialed request, including the `X-CSRF-Token` header, to a different
 origin. If your deployment needs a redirect to the canonical host, fix the URL
 instead of enabling redirects.
 
+## Pack catalog
+
+The pricing catalog and the checkout quote are read only from the BFF
+(`GET /packs`). The library has no direct API client and no second base URL, so
+prices, the VES quote and purchase readiness always match what the checkout
+submits.
+
+## Checkout
+
+The four-step checkout wizard (summary, billing, payment destinations and
+confirmation) is described in
+[Checkout wizard](../features/checkout-wizard.md). Configuration-relevant rules:
+
+- Payment destinations come from `GET /checkout/payment-destinations`. The
+  library sends only the selected `rail` (`mobile_payment` or `bank_transfer`)
+  and an optional `bank`; it never reads the API origin, stores destination
+  accounts or recomputes the amount. The amount shown is the `GET /packs`
+  `checkout.total`.
+- The wizard uses the English internal rails. The pre-existing
+  `payment.method` wire values stay Spanish (`pago_movil`, `transferencia`) and
+  are mapped in `validation.ts` when the BFF submission is built.
+- Buyer and origin phone inputs accept `+58…`, `04…` and `58…`, while the BFF
+  receives `58` plus ten digits.
+- `client.loadPaymentDestinations(rail, bank?)` loads the step-3 data; stale
+  responses are discarded after a newer request, leaving step 3, a pack change
+  or a reset.
+- The success screen returns to the primary screen on “Entendido”, resets the
+  checkout and refreshes credits.
+
 ## Identity code
 
 The code is supplied by your backend, not typed by the user in the panel. It is
@@ -153,7 +182,8 @@ change the Spanish UI copy, because the MVP ships a single copy catalog.
 ## Timeouts
 
 - `geolocationTimeoutMs` controls `navigator.geolocation.getCurrentPosition`.
-- `requestTimeoutMs` controls the axios request timeout to the BFF.
+- `requestTimeoutMs` controls the axios request timeout to the BFF and the
+  public pricing catalog.
 
 Both must be positive numbers. The client does not clamp them; an extremely low
 value produces the corresponding timeout error.

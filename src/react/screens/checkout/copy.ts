@@ -1,0 +1,185 @@
+import type { CheckoutFailureKind, EmergencyErrorCode } from '@/core/types';
+
+export const checkoutCopy = {
+  title: 'Recargar alertas',
+  summaryTitle: 'Resumen de la recarga',
+  price: 'Precio',
+  taxIncluded: 'IVA incluido',
+  amount: 'Importe',
+  tax: 'IVA',
+  discount: 'Descuento',
+  total: 'Total a pagar',
+  referenceRate: 'Tipo de Cambio de Referencia',
+  loading: 'Preparando la recarga…',
+  stepProgress: 'Paso {current} de {total}',
+  back: 'Atrás',
+  buyerTitle: 'Datos de facturación',
+  name: 'Nombre y apellido',
+  identityDocument: 'Documento de Identidad',
+  documentType: 'Tipo de documento',
+  documentNumber: 'Número de documento',
+  email: 'Correo electrónico',
+  phone: 'Teléfono',
+  billingAddress: 'Dirección de facturación',
+  paymentTitle: 'Confirma tu pago',
+  selectedMethod: 'Método de pago',
+  destinationTitle: 'Datos para el pago',
+  transfer: 'Transferencia',
+  mobilePayment: 'Pago móvil',
+  bank: 'Banco de origen',
+  bankPlaceholder: 'Selecciona un banco',
+  reference: 'Referencia',
+  payerPhone: 'Teléfono de origen',
+  paidAt: 'Fecha del pago',
+  submit: 'Confirmar pago',
+  submitting: 'Enviando…',
+  submitNote: 'Solo reporta un pago que ya realizaste.',
+  banksError: 'No pudimos cargar los bancos. Vuelve a intentarlo.',
+  banksLoading: 'Cargando bancos…',
+  required: 'Este campo es obligatorio.',
+  destinationBank: 'Banco destino',
+  destinationBankPlaceholder: 'Selecciona un banco destino',
+  destinationPhone: 'Teléfono',
+  destinationRif: 'RIF',
+  beneficiary: 'Beneficiario',
+  accountType: 'Tipo de cuenta',
+  accountNumber: 'Número de cuenta',
+  accountEmail: 'Correo de la cuenta',
+  destinationAmount: 'Monto a pagar',
+  destinationDanger:
+    'Paga exactamente el monto mostrado. Un monto distinto retrasa la acreditación.',
+  destinationLoading: 'Cargando datos para el pago…',
+  destinationError: 'No pudimos cargar los datos para el pago.',
+  destinationRetry: 'Reintentar',
+  destinationEmpty: 'Este método de pago no está disponible ahora.',
+  destinationUnavailable: 'No disponible',
+  copy: 'Copiar',
+  copied: 'Copiado',
+  copyAll: 'Copiar todos los datos',
+  copyAllDone: 'Datos copiados',
+  qrAlt: 'Código QR para el pago',
+  processingTitle: 'Procesando tu pago…',
+  processingNote: 'No cierres esta ventana mientras verificamos el pago.',
+  successTitle: '¡Recarga exitosa!',
+  successText: 'Se acreditaron {n} alertas.',
+  successThanks:
+    'Gracias por confiar en DataEmergencia. Tus alertas ya están disponibles.',
+  successNextTitle: 'Próximos pasos',
+  successInvoice: 'La factura se enviará al correo que registraste.',
+  successSupport: 'Todos nuestros correos incluyen el teléfono de soporte.',
+  successNeverAlone: 'Nunca estarás solo.',
+  understood: 'Entendido',
+  newBalance: 'Nuevo saldo: {balance} alertas · {rounds} rondas',
+  purchaseId: 'Identificador de compra',
+  backToPanel: 'Volver al panel',
+  pendingTitle: 'Estamos acreditando tus alertas.',
+  pendingText:
+    'Tu pago se registró. El saldo se actualizará cuando la acreditación termine.',
+  refresh: 'Actualizar',
+  refreshQuote: 'Actualizar cotización',
+  quoteExpired:
+    'La cotización venció. Vuelve a la lista de paquetes e intenta de nuevo.',
+  conflictTitle: 'Ese pago ya está en revisión',
+  conflictText:
+    'La referencia pertenece a otra compra. Contacta a soporte con tu comprobante.',
+  unavailableTitle: 'Esta recarga aún no está disponible',
+  unavailableText:
+    'Vuelve a la lista de paquetes o intenta de nuevo más tarde.',
+  expiredTitle: 'La cotización venció',
+  expiredText:
+    'El monto en bolívares cambió. Vuelve a la lista de paquetes para actualizarlo.',
+  retryableTitle: 'No pudimos verificar el pago',
+  retryableText: 'Reintenta en unos minutos.',
+  validationTitle: 'Revisa los datos',
+  validationText: 'Corrige los campos marcados e intenta de nuevo.',
+  refusedTitle: 'No encontramos el pago',
+  refusedText:
+    'Verifica la referencia y el monto. Si el monto no coincide, revisa el total a pagar.',
+  expectedAmount: 'Monto esperado: {amount}',
+  backToPricing: 'Volver a los paquetes',
+  retry: 'Reintentar',
+  statusErrorTitle: 'No pudimos consultar el estado',
+  statusErrorText: 'Reintenta o contacta a soporte con tu identificador.',
+} as const;
+
+export interface CheckoutFailureCopy {
+  readonly title: string;
+  readonly text: string;
+}
+
+export const checkoutFailureCopy: Record<
+  NonNullable<CheckoutFailureKind>,
+  CheckoutFailureCopy
+> = {
+  validation: {
+    title: checkoutCopy.validationTitle,
+    text: checkoutCopy.validationText,
+  },
+  refused: {
+    title: checkoutCopy.refusedTitle,
+    text: checkoutCopy.refusedText,
+  },
+  conflict: {
+    title: checkoutCopy.conflictTitle,
+    text: checkoutCopy.conflictText,
+  },
+  unavailable: {
+    title: checkoutCopy.unavailableTitle,
+    text: checkoutCopy.unavailableText,
+  },
+  retryable: {
+    title: checkoutCopy.retryableTitle,
+    text: checkoutCopy.retryableText,
+  },
+  expired: {
+    title: checkoutCopy.expiredTitle,
+    text: checkoutCopy.expiredText,
+  },
+  status: {
+    title: checkoutCopy.statusErrorTitle,
+    text: checkoutCopy.statusErrorText,
+  },
+};
+
+export const checkoutCodeCopy: Partial<Record<EmergencyErrorCode, string>> = {
+  checkout_validation_failed:
+    'Revisa los datos del comprador y del pago e intenta de nuevo.',
+  validation_failed:
+    'Revisa los datos del comprador y del pago e intenta de nuevo.',
+  unauthenticated: 'Tu sesión expiró. Vuelve a abrir el panel.',
+  csrf_failed: 'La sesión de pago expiró. Reintenta desde el panel.',
+  payment_mismatch: 'El monto reportado no coincide con el total a pagar.',
+  payment_not_found: 'No encontramos el pago con esa referencia.',
+  payment_not_settled: 'El pago aún no está acreditado por el banco.',
+  payment_already_claimed:
+    'La referencia del pago pertenece a otra compra. Contacta a soporte.',
+  checkout_not_available: 'La compra de paquetes está deshabilitada.',
+  pack_unavailable: 'Este paquete no está disponible para compra.',
+  currency_unsupported: 'La moneda de la compra no está soportada.',
+  delivery_limit: 'La cantidad solicitada supera el límite permitido.',
+  quote_expired: 'El monto en bolívares cambió. Actualiza la cotización.',
+  exchange_rate_unavailable:
+    'No pudimos obtener la tasa de cambio. Reintenta en unos minutos.',
+  quote_unavailable:
+    'No pudimos calcular el monto en bolívares. Reintenta en unos minutos.',
+  payment_provider_unavailable:
+    'El proveedor de pagos no responde. Reintenta en unos minutos.',
+  purchase_not_found: 'No encontramos esa compra.',
+  status_not_allowed: 'No tienes permiso para consultar esa compra.',
+  rate_limited: 'Demasiados intentos. Espera un momento y reintenta.',
+  upstream_error:
+    'El servicio de pagos no está disponible. Reintenta en unos minutos.',
+  internal_error: 'Ocurrió un error interno. Reintenta en unos minutos.',
+  network: 'Revisa tu conexión e intenta de nuevo.',
+};
+
+export function checkoutFailureText(
+  kind: NonNullable<CheckoutFailureKind>,
+  code: EmergencyErrorCode | null,
+): string {
+  if (code !== null && checkoutCodeCopy[code] !== undefined) {
+    return checkoutCodeCopy[code] ?? checkoutFailureCopy[kind].text;
+  }
+
+  return checkoutFailureCopy[kind].text;
+}

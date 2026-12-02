@@ -47,10 +47,15 @@ The approved order is:
 4. Client configuration
 5. API contract
 6. Examples
-7. Operations
-8. Migration
-9. Release and deployment
-10. Troubleshooting
+7. Feature guides (`docs/features/`)
+8. Operations
+9. Migration
+10. Release and deployment
+11. Troubleshooting
+
+Feature guides are agent-oriented references for one implemented feature: the
+contract, state machine, decisions and verification surface. They live under
+`docs/features/<feature>.md` and are linked from the client docs.
 
 Shared material (API contract, zero-to-panel, migration) is authored once in the
 BFF docs and linked from the client docs through its public GitHub URL.

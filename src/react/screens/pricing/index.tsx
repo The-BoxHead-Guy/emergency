@@ -1,19 +1,42 @@
 import { useState } from 'react';
 import { EmergencyHeader } from '@/react/components/EmergencyHeader';
+import { useEmergencyController } from '@/react/hooks/useEmergencyController';
 import { useScreenNavigation } from '@/react/screens/context';
 import { EmergencyScreenLayout } from '@/react/screens/layout';
 import { PackageCard } from '@/react/screens/pricing/PackageCard';
+import { PackageCardSkeleton } from '@/react/screens/pricing/PackageCardSkeleton';
 import { pricingCopy } from '@/react/screens/pricing/copy';
-import {
-  PRICING_PACKAGES,
-  type PricingPackageId,
-} from '@/react/screens/pricing/data';
+import { usePricingPackages } from '@/react/screens/pricing/usePricingPackages';
 import type { EmergencyScreenProps } from '@/react/screens/types';
 import { cls } from '@/react/classnames';
 
 export function PricingScreen(props: EmergencyScreenProps) {
-  const { back } = useScreenNavigation();
-  const [selected, setSelected] = useState<PricingPackageId | null>(null);
+  const { back, navigate } = useScreenNavigation();
+  const client = useEmergencyController();
+  const { status, packages, retry } = usePricingPackages();
+  const [starting, setStarting] = useState<string | null>(null);
+  const loading = status === 'idle' || status === 'loading';
+
+  const onSelect = (id: string) => {
+    const selected = packages.find((pkg) => pkg.id === id);
+
+    if (
+      selected === undefined ||
+      !selected.checkoutReady ||
+      starting !== null
+    ) {
+      return;
+    }
+
+    setStarting(id);
+    void client.beginCheckout(id).then((started) => {
+      setStarting(null);
+
+      if (started) {
+        navigate('checkout', { packId: id });
+      }
+    });
+  };
 
   return (
     <EmergencyScreenLayout
@@ -31,7 +54,10 @@ export function PricingScreen(props: EmergencyScreenProps) {
       }
       footer={null}
     >
-      <div className={cls('emergency-pricing')}>
+      <div
+        className={cls('emergency-pricing')}
+        aria-busy={loading ? 'true' : undefined}
+      >
         <div className={cls('emergency-pricing__heading')}>
           <div className={cls('emergency-pricing__titles')}>
             <h3 className={cls('emergency-pricing__title')}>
@@ -43,14 +69,41 @@ export function PricingScreen(props: EmergencyScreenProps) {
           </div>
         </div>
 
-        {PRICING_PACKAGES.map((pkg) => (
-          <PackageCard
-            key={pkg.id}
-            pkg={pkg}
-            selected={selected === pkg.id}
-            onSelect={setSelected}
-          />
-        ))}
+        {loading ? <PackageCardSkeleton /> : null}
+
+        {status === 'error' ? (
+          <div className={cls('emergency-pricing__error')} role="alert">
+            <p className={cls('emergency-pricing__error-message')}>
+              {pricingCopy.loadError}
+            </p>
+            <button
+              type="button"
+              className={cls('emergency-pricing__retry')}
+              onClick={retry}
+            >
+              {pricingCopy.retry}
+            </button>
+          </div>
+        ) : null}
+
+        {status === 'ready' && packages.length === 0 ? (
+          <div className={cls('emergency-pricing__error')} role="status">
+            <p className={cls('emergency-pricing__error-message')}>
+              {pricingCopy.empty}
+            </p>
+          </div>
+        ) : null}
+
+        {status === 'ready'
+          ? packages.map((pkg) => (
+              <PackageCard
+                key={pkg.id}
+                pkg={pkg}
+                starting={starting === pkg.id}
+                onSelect={onSelect}
+              />
+            ))
+          : null}
       </div>
     </EmergencyScreenLayout>
   );
