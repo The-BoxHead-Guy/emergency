@@ -6,6 +6,15 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-03
+
+### Fixed
+
+- Checkout no longer treats the purchase-level `status = verified` as grant
+  confirmation. Success now waits for `stages.recharge = succeeded` or
+  `credits.confirmed = true`, so the panel does not report a grant before the
+  credits ledger row exists.
+
 ## [1.0.0] - 2026-12-02
 
 ### Added

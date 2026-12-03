@@ -162,7 +162,7 @@ describe('checkout controller', () => {
   it('polls a pending purchase until the grant is confirmed', async () => {
     const statuses = [
       statusResponse({
-        status: 'pending',
+        status: 'verified',
         stages: {
           recharge: { status: 'pending', attempts: 1, finished_at: null },
         },
@@ -198,7 +198,7 @@ describe('checkout controller', () => {
       submitCheckout: vi.fn(async () => Promise.resolve(pendingResult)),
       fetchCheckoutStatus: vi.fn(async () =>
         statusResponse({
-          status: 'pending',
+          status: 'verified',
           stages: {
             recharge: { status: 'pending', attempts: 1, finished_at: null },
           },
@@ -335,7 +335,7 @@ describe('checkout controller', () => {
       submitCheckout: vi.fn(async () => Promise.resolve(verifiedResult)),
       fetchCheckoutStatus: vi.fn(async () =>
         statusResponse({
-          status: 'pending',
+          status: 'verified',
           stages: {
             recharge: { status: 'pending', attempts: 1, finished_at: null },
           },
@@ -357,7 +357,7 @@ describe('checkout controller', () => {
   it('refreshes a pending purchase manually', async () => {
     const fetchCheckoutStatus = vi.fn(async () =>
       statusResponse({
-        status: 'pending',
+        status: 'verified',
         stages: {
           recharge: { status: 'pending', attempts: 1, finished_at: null },
         },

@@ -1305,7 +1305,6 @@ export function createEmergencyController(
   function checkoutIsConfirmed(status: CheckoutStatusResponse): boolean {
     return (
       status.credits?.confirmed === true ||
-      status.status === 'verified' ||
       status.stages.recharge?.status === 'succeeded'
     );
   }
