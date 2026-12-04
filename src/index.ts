@@ -43,6 +43,10 @@ export {
   toEmergencyError,
   EmergencyClientError,
 } from '@/core/errors';
+export type {
+  PricingCache,
+  PricingQueryDescriptor,
+} from '@/core/pricing-cache';
 
 export type {
   AbortResult,
@@ -79,6 +83,7 @@ export type {
   MessageKind,
   PanelCloseReason,
   PanelOpenReason,
+  PricingFetchOptions,
   PricingState,
   PricingStatus,
   RealtimeStatus,

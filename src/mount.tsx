@@ -4,10 +4,15 @@ import { validateConfig } from '@/core/config';
 import { createCreditsState } from '@/core/credits';
 import { createEmergencyError } from '@/core/errors';
 import { createCheckoutState, createPricingState } from '@/core/store';
+import {
+  PRICING_QUERY_STALE_TIME_MS,
+  makePricingQueryKey,
+} from '@/core/pricing-cache';
 import { EMERGENCY_EVENT_NAMES } from '@/core/events';
 import { installEmergencyFonts } from '@/core/fonts';
 import { EmergencyRoot } from '@/react/components/EmergencyRoot';
-import { EmergencyProvider } from '@/react/context';
+import { EmergencyProvider, createEmergencyQueryClient } from '@/react/context';
+import type { PricingCache } from '@/core/pricing-cache';
 import type {
   EmergencyClient,
   EmergencyClientState,
@@ -61,6 +66,11 @@ function createFailedClient(error: EmergencyError): EmergencyClient {
   const noopAsync = async (): Promise<void> => undefined;
 
   return {
+    pricingQuery: {
+      queryKey: makePricingQueryKey('', ''),
+      queryFn: async () => [],
+      staleTime: PRICING_QUERY_STALE_TIME_MS,
+    },
     open: noop,
     close: noop,
     destroy: noop,
@@ -190,7 +200,14 @@ export function mount(options: EmergencyMountOptions): EmergencyClient {
 
   installEmergencyFonts(config.fontLoading);
 
-  const controller = createEmergencyController({ config });
+  const queryClient = createEmergencyQueryClient();
+  const pricingCache: PricingCache = {
+    fetchQuery: (descriptor) => queryClient.query(descriptor),
+    clear: (queryKey) => {
+      queryClient.removeQueries({ queryKey });
+    },
+  };
+  const controller = createEmergencyController({ config, pricingCache });
   const container = document.createElement('div');
   container.setAttribute('data-de-emergency-container', '');
   root.appendChild(container);
@@ -198,7 +215,12 @@ export function mount(options: EmergencyMountOptions): EmergencyClient {
 
   reactRoot.render(
     <EmergencyProvider
-      value={{ store: controller.store, client: controller.client, config }}
+      value={{
+        store: controller.store,
+        client: controller.client,
+        config,
+        queryClient,
+      }}
     >
       <EmergencyRoot />
     </EmergencyProvider>,
@@ -239,6 +261,7 @@ export function mount(options: EmergencyMountOptions): EmergencyClient {
   const client = controller.client;
 
   return {
+    pricingQuery: client.pricingQuery,
     open: (reason) => client.open(reason ?? 'manual'),
     close: (reason) => client.close(reason ?? 'manual'),
     getState: () => client.getState(),
@@ -250,7 +273,7 @@ export function mount(options: EmergencyMountOptions): EmergencyClient {
     refreshCredits: () => client.refreshCredits(),
     loadCreditHistory: (page, perPage) =>
       client.loadCreditHistory(page, perPage),
-    fetchPacks: () => client.fetchPacks(),
+    fetchPacks: (options) => client.fetchPacks(options),
     beginCheckout: (displayableId) => client.beginCheckout(displayableId),
     loadPaymentDestinations: (rail, bank) =>
       client.loadPaymentDestinations(rail, bank),

@@ -31,6 +31,7 @@ export default defineConfig({
         neverBundle: [
           /^react($|\/)/,
           /^react-dom($|\/)/,
+          /^@tanstack\//,
           'zustand',
           /^zustand\//,
           'axios',

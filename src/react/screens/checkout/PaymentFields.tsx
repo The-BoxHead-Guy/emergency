@@ -1,7 +1,8 @@
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import type { CheckoutBank } from '@/core/credits';
 import type { CheckoutBanksStatus } from '@/core/types';
 import { cls } from '@/react/classnames';
+import { FormField } from '@/react/components/FormField';
 import { checkoutCopy } from '@/react/screens/checkout/copy';
 import type {
   CheckoutErrors,
@@ -23,53 +24,6 @@ export interface PaymentFieldsProps {
   readonly onBlur: (field: CheckoutField) => void;
 }
 
-interface FieldProps {
-  readonly field: CheckoutField;
-  readonly label: string;
-  readonly error: string | undefined;
-  readonly valid: boolean;
-  readonly baseId: string;
-  readonly children: (props: {
-    readonly id: string;
-    readonly describedBy: string | undefined;
-    readonly invalid: boolean;
-    readonly valid: boolean;
-  }) => ReactNode;
-}
-
-function Field({ field, label, error, valid, baseId, children }: FieldProps) {
-  const id = `${baseId}-${field}`;
-  const errorId = `${id}-error`;
-
-  return (
-    <div
-      className={cls(
-        'emergency-checkout__field',
-        valid && 'emergency-checkout__field--valid',
-      )}
-    >
-      <label className={cls('emergency-checkout__label')} htmlFor={id}>
-        {label}
-      </label>
-      {children({
-        id,
-        describedBy: error === undefined ? undefined : errorId,
-        invalid: error !== undefined,
-        valid,
-      })}
-      {error === undefined ? null : (
-        <p
-          className={cls('emergency-checkout__error')}
-          id={errorId}
-          role="alert"
-        >
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function PaymentFields({
   values,
   errors,
@@ -81,11 +35,14 @@ export function PaymentFields({
   onBlur,
 }: PaymentFieldsProps) {
   const baseId = useId();
-  const inputClass = (valid: boolean, extra: string | false = false): string =>
+  const controlClass = (
+    valid: boolean,
+    extra: string | false = false,
+  ): string =>
     cls(
-      'emergency-checkout__input',
+      'emergency-field__control',
       extra,
-      valid && 'emergency-checkout__input--valid',
+      valid && 'emergency-field__control--valid',
     );
   const methodLabel =
     values.method === 'mobile_payment'
@@ -105,17 +62,17 @@ export function PaymentFields({
         {checkoutCopy.selectedMethod}: {methodLabel}
       </p>
 
-      <Field
-        field="bankCode"
+      <FormField
+        id={`${baseId}-bankCode`}
         label={checkoutCopy.bank}
         error={errors.bankCode}
         valid={validFields.has('bankCode')}
-        baseId={baseId}
       >
-        {({ id, describedBy, invalid, valid }) => (
+        {({ id, labelId, describedBy, invalid, valid }) => (
           <select
             id={id}
-            className={inputClass(valid, 'emergency-checkout__select')}
+            aria-labelledby={labelId}
+            className={controlClass(valid, 'emergency-checkout__select')}
             value={values.bankCode}
             disabled={disabled || banksStatus === 'loading'}
             aria-invalid={invalid || undefined}
@@ -131,7 +88,7 @@ export function PaymentFields({
             ))}
           </select>
         )}
-      </Field>
+      </FormField>
 
       {banksStatus === 'loading' ? (
         <p className={cls('emergency-checkout__note')} role="status">
@@ -145,20 +102,21 @@ export function PaymentFields({
         </p>
       ) : null}
 
-      <Field
-        field="bankReference"
+      <FormField
+        id={`${baseId}-bankReference`}
         label={checkoutCopy.reference}
         error={errors.bankReference}
         valid={validFields.has('bankReference')}
-        baseId={baseId}
+        placeholder={checkoutCopy.referencePlaceholder}
       >
-        {({ id, describedBy, invalid, valid }) => (
+        {({ id, labelId, describedBy, invalid, valid, placeholder }) => (
           <input
             id={id}
-            className={inputClass(valid)}
+            aria-labelledby={labelId}
+            className={controlClass(valid)}
             type="text"
             inputMode="numeric"
-            placeholder="Ej. 12345678"
+            placeholder={placeholder}
             value={values.bankReference}
             disabled={disabled}
             aria-invalid={invalid || undefined}
@@ -167,23 +125,24 @@ export function PaymentFields({
             onBlur={() => onBlur('bankReference')}
           />
         )}
-      </Field>
+      </FormField>
 
       <div className={cls('emergency-checkout__field-row')}>
-        <Field
-          field="payerPhone"
+        <FormField
+          id={`${baseId}-payerPhone`}
           label={checkoutCopy.payerPhone}
           error={errors.payerPhone}
           valid={validFields.has('payerPhone')}
-          baseId={baseId}
+          placeholder={checkoutCopy.payerPhonePlaceholder}
         >
-          {({ id, describedBy, invalid, valid }) => (
+          {({ id, labelId, describedBy, invalid, valid, placeholder }) => (
             <input
               id={id}
-              className={inputClass(valid)}
+              aria-labelledby={labelId}
+              className={controlClass(valid)}
               type="tel"
               inputMode="tel"
-              placeholder="0412XXXXXXX"
+              placeholder={placeholder}
               value={values.payerPhone}
               disabled={disabled}
               aria-invalid={invalid || undefined}
@@ -192,19 +151,19 @@ export function PaymentFields({
               onBlur={() => onBlur('payerPhone')}
             />
           )}
-        </Field>
+        </FormField>
 
-        <Field
-          field="paidAt"
+        <FormField
+          id={`${baseId}-paidAt`}
           label={checkoutCopy.paidAt}
           error={errors.paidAt}
           valid={validFields.has('paidAt')}
-          baseId={baseId}
         >
-          {({ id, describedBy, invalid, valid }) => (
+          {({ id, labelId, describedBy, invalid, valid }) => (
             <input
               id={id}
-              className={inputClass(valid)}
+              aria-labelledby={labelId}
+              className={controlClass(valid)}
               type="date"
               value={values.paidAt}
               disabled={disabled}
@@ -214,7 +173,7 @@ export function PaymentFields({
               onBlur={() => onBlur('paidAt')}
             />
           )}
-        </Field>
+        </FormField>
       </div>
     </section>
   );

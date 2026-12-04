@@ -10,6 +10,13 @@ One runnable example ships with the client package.
 mock BFF.
 
 ```bash
+# one command — build the IIFE, start the mock BFF and Vite
+pnpm --filter @dataemergencia/emergency lab:full
+```
+
+Or run the two processes in separate terminals:
+
+```bash
 # terminal 1 — mock BFF on :8787
 pnpm --filter @dataemergencia/emergency example:vanilla:mock
 

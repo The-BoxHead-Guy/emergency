@@ -221,6 +221,7 @@ export function EmergencyPanel(props: EmergencyPanelProps) {
     <div
       ref={dialogRef}
       className={cls('emergency-panel', !open && 'emergency-panel--hidden')}
+      data-de-emergency-surface="panel"
       style={themeToCssVariables(theme)}
       role="dialog"
       aria-modal="true"

@@ -6,6 +6,82 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
+### Added
+
+- Pricing and checkout share a beige `BcvRateBadge` card with the official black
+  BCV mark, the mandatory `Tipo de Cambio de Referencia` title, the rate and its
+  quote time. The SVGO-cleaned mark is public domain (`PD-VenezuelaGov`, Wikimedia
+  Commons) and adds ~15.5 KB of inline SVG source to the ESM and IIFE bundles,
+  with no runtime fetch or CSP dependency.
+- `pnpm run lab:full` builds and copies the IIFE, then starts the mock BFF and
+  the Vite dev server together, so the lab and vanilla pages no longer need two
+  terminals.
+- `FormField` is a reusable field primitive (label, control, hint and error)
+  with a typed render prop and shared `emergency-field__control` styling.
+
+### Fixed
+
+- The style contract suite no longer crashes when `dist/styles.css` is absent;
+  the built stylesheet is read outside the skipped `describe`, so the
+  built-output assertions skip cleanly instead of failing with `ENOENT`.
+- Checkout field labels use the `sm` font size instead of `xs`, matching the
+  shared field labels.
+- Host baseline rules no longer distort panel text, form controls or lists: the
+  defensive reset also normalizes `float`, `position`, `width`, `height` and
+  `line-height`, covers `option`, and lets list items inherit their list style.
+- The vanilla lab checkout fixtures resolve the document number through its
+  `aria-label`, wait for enabled step actions and for the origin banks, so steps
+  3 and 4 no longer stop at billing.
+- The idle prompt and footer background pattern render again: the custom
+  background tokens were corrected from the invalid `--de-emergencia-*` prefix
+  to `--de-emergency-*`.
+
+### Changed
+
+- The pricing catalog is prefetched when the ready panel opens and cached for
+  10 minutes (gcTime 15) by TanStack Query, so reopening pricing inside the
+  window makes no request. One `QueryClient` owns the catalog: the packs module
+  cache drops to `cacheTtlMs: 0`, `fetchPacks({ force: true })` revalidates with
+  `staleTime: 0` instead of clearing the cache, and destroy removes only the
+  pricing query. The IIFE grows to ~171 KB gzip; ESM/CJS externalize
+  `@tanstack/*`.
+- The reference rate is shown once per screen by `BcvRateBadge` instead of in
+  every package card and the checkout summary paragraph. Pricing renders it
+  after the last package and reserves its height with a skeleton row while packs
+  load, so the layout does not jump when the quote arrives.
+- Font sizes now come from a single Tailwind-based scale
+  (`--de-emergency-font-size-xs` … `9xl`, `xs` = 0.75rem floor) in
+  `src/styles/tokens.css`. Every panel `font-size` uses a scale token or a
+  `clamp()` built from them, so no component hardcodes a `rem` size again. The
+  legacy `--de-emergency-font-small`, `--de-emergency-font-medium` and
+  `--de-emergency-font-title` aliases are kept as deprecated override points,
+  rebased on the scale; `font-title` moves from 1.75rem to 1.875rem (+2px).
+- Colors and spacing are centralized in `src/styles/tokens.css`: the panel no
+  longer contains color literals, and the spacing scale gained the missing
+  0.125rem–3rem steps used by gaps, padding and margins.
+- Panel styles are authored under doubled root selectors and add a defensive
+  reset for text and form controls, so host element and class rules up to
+  `(0,2,x)` no longer override the panel. The panel and resume overlay expose
+  `data-de-emergency-surface` attributes for stable host overrides.
+- Border radii now come from three tokens (`radius-pill`, `radius`,
+  `radius-small`): every raw `border-radius` resolves to one of them, `0`,
+  `50%` or `inherit`. The history summary (`1.5rem`) and checkout overlay card
+  (`1rem`) flatten to the shared `radius` (`0.5rem`).
+- Interactive controls use `min-height: var(--de-emergency-control-height)`
+  (`3rem` / 48px, also the WCAG 2.2 target size) and inputs use
+  `var(--de-emergency-input-height)` (`3rem`, matching the control height).
+  Controls no longer declare a fixed `height`, so zoomed text can grow them.
+- Checkout and pre-emergency fields now use `FormField`: the bp-derived input
+  shape, per-field placeholders, and the shared `--de-emergency-scaem-primary`
+  border.
+- Pricing typography follows the shared scale: the title is `xl`, the package
+  label is `base` with no letter spacing, every price is `4xl`/800, and the
+  total value is `3xl`. The highlighted pack no longer changes the price size,
+  only its color.
+- Valid fields use the `--de-emergency-success` border again.
+
 ## [1.0.1] - 2026-12-03
 
 ### Fixed

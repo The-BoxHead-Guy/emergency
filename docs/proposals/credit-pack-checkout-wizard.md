@@ -1,10 +1,11 @@
 # Proposal: Canonical credit-pack checkout wizard
 
-**Status:** proposal, not a plan. Not approved for implementation.
+**Status:** historical design proposal. Implemented and shipped in library
+`1.0.0`; see [`docs/features/checkout-wizard.md`](../features/checkout-wizard.md)
+for the current behavior. The gaps below describe the pre-`1.0.0` state.
 **Scope:** `libs/emergency` checkout UI, with BFF/API data dependencies called out.
-**Related:** `docs/plans/credit-pack-checkout/plan-03-library-bff-pricing-and-checkout.md`,
-`docs/plans/credit-pack-checkout/design-bff-and-library.md` §5,
-`packages/emergency-bff/docs/bff/routes.md`.
+**Related:** [`design-bff-and-library.md`](../../../../docs/plans/credit-pack-checkout/design-bff-and-library.md) §5,
+[`routes.md`](../../../../packages/emergency-bff/docs/bff/routes.md).
 
 ---
 

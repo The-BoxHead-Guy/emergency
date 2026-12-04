@@ -10,6 +10,7 @@ import type {
   CreditPackQuote,
   CreditsState,
 } from '@/core/credits';
+import type { PricingQueryDescriptor } from '@/core/pricing-cache';
 
 export type { CheckoutMethod, CheckoutWireMethod } from '@/core/checkout-codes';
 
@@ -174,6 +175,12 @@ export interface EmergencyFontLoading {
 export interface CreditsFetchOptions {
   /** Keeps visible data and skips the loading state while revalidating. */
   readonly silent?: boolean;
+}
+
+/** Options for the pack catalog request. */
+export interface PricingFetchOptions extends CreditsFetchOptions {
+  /** Ignores the cache window and revalidates the catalog once. */
+  readonly force?: boolean;
 }
 
 /** Lifecycle of the BFF pack catalog shown by the pricing screen. */
@@ -453,6 +460,7 @@ export interface EmergencyClientState {
 }
 
 export interface EmergencyClient {
+  readonly pricingQuery: PricingQueryDescriptor;
   open(reason?: PanelOpenReason): void;
   close(reason?: PanelCloseReason): void;
   destroy(): void;
@@ -474,7 +482,7 @@ export interface EmergencyClient {
     perPage?: number,
     options?: CreditsFetchOptions,
   ): Promise<void>;
-  fetchPacks(options?: CreditsFetchOptions): Promise<void>;
+  fetchPacks(options?: PricingFetchOptions): Promise<void>;
   beginCheckout(displayableId: string): Promise<boolean>;
   loadPaymentDestinations(rail: CheckoutMethod, bank?: string): Promise<void>;
   cancelPaymentDestinations(): void;

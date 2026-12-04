@@ -269,7 +269,7 @@ describe('checkout controller', () => {
     await client.submitCheckout(submission);
 
     expect(client.getState().checkout.failureKind).toBe('expired');
-    expect(packs.clearCache).toHaveBeenCalled();
+    expect(packs.fetchCreditPacks).toHaveBeenCalledTimes(2);
   });
 
   it('treats an already-verified conflict as success', async () => {
@@ -327,7 +327,7 @@ describe('checkout controller', () => {
     await waitFor(() =>
       expect(client.getState().checkout.status).toBe('success'),
     );
-    expect(packs.clearCache).toHaveBeenCalled();
+    expect(packs.fetchCreditPacks).toHaveBeenCalledTimes(2);
   });
 
   it('keeps polling when POST is verified but the status is not confirmed yet', async () => {

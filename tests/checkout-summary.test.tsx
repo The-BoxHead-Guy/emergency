@@ -20,9 +20,20 @@ describe('checkout summary', () => {
     expect(screen.getByText(/892,41/)).toBeInTheDocument();
     expect(screen.getByText(checkoutCopy.total)).toBeInTheDocument();
     expect(screen.getByText(/Bs\. 6\.470,00/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Tipo de Cambio de Referencia Bs\. 924,3534/),
-    ).toBeInTheDocument();
+    expect(screen.getAllByText('Bs. 924,3534')).toHaveLength(1);
+    expect(screen.getByText(checkoutCopy.referenceRate)).toBeInTheDocument();
+
+    const time = screen.getByText('Noviembre 26, 2026 11:00AM');
+
+    expect(time.tagName).toBe('TIME');
+    expect(time).toHaveAttribute('dateTime', '2026-11-26T15:00:00+00:00');
+  });
+
+  it('omits the reference badge when there is no quote', () => {
+    render(<CheckoutSummary pack={creditPack} quote={null} locale="es" />);
+
+    expect(screen.queryByText('Bs. 924,3534')).toBeNull();
+    expect(screen.queryByText(checkoutCopy.referenceRate)).toBeNull();
   });
 
   it('does not render a discount row without a quoted discount', () => {

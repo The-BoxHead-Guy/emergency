@@ -83,7 +83,7 @@ describe('checkout wizard', () => {
     );
     expect(screen.queryByText('Dato válido')).toBeNull();
     expect(screen.getByLabelText(checkoutCopy.email)).toHaveClass(
-      /emergency-checkout__input--valid/,
+      /emergency-field__control--valid/,
     );
   });
 

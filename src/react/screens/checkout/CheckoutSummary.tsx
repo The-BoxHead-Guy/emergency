@@ -1,4 +1,5 @@
 import type { CreditPack, CreditPackQuote } from '@/core/credits';
+import { BcvRateBadge } from '@/react/components/BcvRateBadge';
 import { cls } from '@/react/classnames';
 import { checkoutCopy } from '@/react/screens/checkout/copy';
 import {
@@ -73,13 +74,13 @@ export function CheckoutSummary({ pack, quote, locale }: CheckoutSummaryProps) {
             <span>{checkoutCopy.total}</span>
             <strong>{formatVesAmount(quote.total, locale)}</strong>
           </div>
-          <p className={cls('emergency-checkout__note')}>
-            {checkoutCopy.referenceRate} Bs.{' '}
-            {formatRateLabel(quote.exchangeRate, locale)}
-            {formatQuotedAt(quote.quotedAt)
-              ? ` · ${formatQuotedAt(quote.quotedAt)}`
-              : ''}
-          </p>
+          <BcvRateBadge
+            label={checkoutCopy.referenceRate}
+            variant="compact"
+            rateLabel={formatRateLabel(quote.exchangeRate, locale)}
+            quotedAtLabel={formatQuotedAt(quote.quotedAt)}
+            quotedAtIso={quote.quotedAt ?? undefined}
+          />
         </>
       ) : null}
     </section>

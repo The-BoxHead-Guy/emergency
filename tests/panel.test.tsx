@@ -66,6 +66,7 @@ describe('emergency panel visual contract', () => {
     const dialog = await open(controller);
 
     expect(byClass(dialog, 'emergency-panel')).toBe(true);
+    expect(dialog).toHaveAttribute('data-de-emergency-surface', 'panel');
     expect(
       dialog.querySelector('[class*="emergency-panel__header"]'),
     ).toBeNull();
@@ -589,11 +590,12 @@ describe('emergency panel visual contract', () => {
     });
 
     expect(await screen.findByText(copy.resumeTitle)).toBeInTheDocument();
-    expect(
-      document.querySelector(
-        '[class*="emergency-resume-notification-overlay"]',
-      ),
-    ).not.toBeNull();
+    const overlay = document.querySelector(
+      '[class*="emergency-resume-notification-overlay"]',
+    );
+
+    expect(overlay).not.toBeNull();
+    expect(overlay).toHaveAttribute('data-de-emergency-surface', 'resume');
 
     await user.click(screen.getByRole('button', { name: copy.resumeAction }));
 

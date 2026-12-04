@@ -307,6 +307,10 @@ pnpm run pack       # npm pack --dry-run
 Examples and the visual lab:
 
 ```bash
+# One command: build + copy the IIFE, start the mock BFF and Vite
+pnpm run lab:full
+
+# Or run the two processes in separate terminals
 # Terminal 1: deterministic mock BFF on :8787
 pnpm run example:vanilla:mock
 
@@ -316,6 +320,9 @@ pnpm run example:vanilla
 # Or the HMR lab only (serves the package root)
 pnpm run lab
 ```
+
+`lab:full` serves both pages from the same Vite server:
+`/examples/vanilla/lab.html` and `/examples/vanilla/index.html`.
 
 Build outputs:
 

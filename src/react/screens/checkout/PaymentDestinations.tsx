@@ -7,6 +7,7 @@ import type {
 import { formatVenezuelanPhone, isValidVenezuelanPhone } from '@/core/phone';
 import { copyToClipboard } from '@/core/clipboard';
 import { cls } from '@/react/classnames';
+import { FormField } from '@/react/components/FormField';
 import { Icon } from '@/react/components/Icon';
 import { checkoutCopy } from '@/react/screens/checkout/copy';
 import { formatVesAmount } from '@/react/screens/pricing/format';
@@ -234,31 +235,35 @@ export function PaymentDestinations({
       </fieldset>
 
       {bankOptions.length > 1 ? (
-        <div className={cls('emergency-checkout__field')}>
-          <label
-            className={cls('emergency-checkout__label')}
-            htmlFor="checkout-destination-bank"
-          >
-            {checkoutCopy.destinationBank}
-          </label>
-          <select
-            id="checkout-destination-bank"
-            className={cls(
-              'emergency-checkout__input',
-              'emergency-checkout__select',
-            )}
-            value={selectedBank}
-            disabled={disabled || status === 'loading'}
-            onChange={(event) => onSelectBank(event.target.value)}
-          >
-            <option value="">{checkoutCopy.destinationBankPlaceholder}</option>
-            {bankOptions.map((bank) => (
-              <option key={bank.code} value={bank.code}>
-                {bank.name}
+        <FormField
+          id="checkout-destination-bank"
+          label={checkoutCopy.destinationBank}
+        >
+          {({ id, labelId, describedBy, invalid }) => (
+            <select
+              id={id}
+              aria-labelledby={labelId}
+              className={cls(
+                'emergency-field__control',
+                'emergency-checkout__select',
+              )}
+              value={selectedBank}
+              disabled={disabled || status === 'loading'}
+              aria-invalid={invalid || undefined}
+              aria-describedby={describedBy}
+              onChange={(event) => onSelectBank(event.target.value)}
+            >
+              <option value="">
+                {checkoutCopy.destinationBankPlaceholder}
               </option>
-            ))}
-          </select>
-        </div>
+              {bankOptions.map((bank) => (
+                <option key={bank.code} value={bank.code}>
+                  {bank.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </FormField>
       ) : null}
 
       {status === 'loading' ? (

@@ -59,12 +59,6 @@ export function PackageCard({ pkg, starting, onSelect }: PackageCardProps) {
           <span className={cls('emergency-pricing__total-value')}>
             {pkg.totalLabel}
           </span>
-          {pkg.rateLabel ? (
-            <span className={cls('emergency-pricing__total-note')}>
-              {pricingCopy.referenceRate} Bs. {pkg.rateLabel}
-              {pkg.quotedAtLabel ? ` · ${pkg.quotedAtLabel}` : ''}
-            </span>
-          ) : null}
         </div>
       ) : null}
 

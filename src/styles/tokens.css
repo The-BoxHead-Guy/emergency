@@ -10,11 +10,14 @@
   --de-emergency-red-hover: #ff3535;
   --de-emergency-red-pressed: #e33327;
   --de-emergency-red-dark: #a71d2a;
+  --de-emergency-red-soft: #fff0f1;
   --de-emergency-on-red: #fff;
-  --de-emergency-blue: #00adf6;
+  --de-emergency-blue: var(--de-emergency-scaem-primary);
   --de-emergency-blue-hover: #29bfff;
   --de-emergency-blue-soft: #e6f7fe;
   --de-emergency-blue-dark: #005f8f;
+  --de-emergency-blue-darker: #1e3a8a;
+  --de-emergency-blue-focus: #3b82f6;
   --de-emergency-blue-border: #b8e6fc;
   --de-emergency-primary: var(--de-emergency-scaem-primary);
   --de-emergency-primary-dark: var(--de-emergency-scaem-blue-buttons-hover);
@@ -28,12 +31,15 @@
   --de-emergency-gray: #555;
   --de-emergency-gray-medium: #55555555;
   --de-emergency-gray-light: #929292;
+  --de-emergency-gray-spinner: #ccc;
   --de-emergency-border: #e3e5ea;
   --de-emergency-success: #4cd03a;
   --de-emergency-success-soft: #dcffd8;
   --de-emergency-error: #dc3545;
-  --de-emergency-information: #3fabf3;
+  --de-emergency-warning: #f0ad4e;
+  --de-emergency-information: var(--de-emergency-scaem-primary);
   --de-emergency-green: #008000;
+  --de-emergency-green-dark: #1c7c54;
   --de-emergency-green-light: #5cb85c;
   --de-emergency-yellow: var(--de-emergency-alarm-step-two);
   --de-emergency-yellow-dark: #b38b00;
@@ -42,11 +48,13 @@
   --de-emergency-black-absolute: #000;
   --de-emergency-black: #050505;
   --de-emergency-gray-dark: #3b3b3b;
+  --de-emergency-gray-darker: #333;
   --de-emergency-gray-progress-bar: #a7a7a7;
   --de-emergency-gray-secondary: #6c757d;
   --de-emergency-white-light: #f5f5f5;
   --de-emergency-white-dimmed: #e3e3e3;
   --de-emergency-light-gray: #f8f9fa;
+  --de-emergency-beige-soft: #f7f3ea;
   --de-emergency-border-panic-button: #d8d8d8;
   --de-emergency-shadow-panic-button: rgba(0, 0, 0, 0.1);
 
@@ -88,26 +96,69 @@
   --de-emergency-whatsapp: #25d366;
   --de-emergency-whatsapp-darker: #1aa44e;
 
-  --de-emergency-radius: 0.75rem;
-  --de-emergency-radius-small: 0.5rem;
-  --de-emergency-radius-pill: 999px;
+  --de-emergency-space-0-5: 0.125rem;
+  --de-emergency-space-1: 0.25rem;
+  --de-emergency-space-1-5: 0.375rem;
   --de-emergency-space-2: 0.5rem;
+  --de-emergency-space-2-5: 0.625rem;
   --de-emergency-space-3: 0.75rem;
+  --de-emergency-space-3-5: 0.875rem;
   --de-emergency-space-4: 1rem;
+  --de-emergency-space-4-5: 1.125rem;
   --de-emergency-space-5: 1.25rem;
+  --de-emergency-space-6: 1.5rem;
+  --de-emergency-space-7: 1.75rem;
   --de-emergency-space-8: 2rem;
+  --de-emergency-space-9: 2.25rem;
+  --de-emergency-space-10: 2.5rem;
+  --de-emergency-space-11: 2.75rem;
+  --de-emergency-space-12: 3rem;
+  --de-emergency-radius-pill: 999px;
+  --de-emergency-radius: var(--de-emergency-space-2);
+  --de-emergency-radius-small: var(--de-emergency-space-1);
+  --de-emergency-control-height: 3rem;
+  --de-emergency-input-height: 3rem;
+
+  /* Typography scale (Tailwind 1:1), font-size only. */
+  --de-emergency-font-size-xs: 0.75rem; /* 12px */
+  --de-emergency-font-size-sm: 0.875rem; /* 14px */
+  --de-emergency-font-size-base: 1rem; /* 16px */
+  --de-emergency-font-size-lg: 1.125rem; /* 18px */
+  --de-emergency-font-size-xl: 1.25rem; /* 20px */
+  --de-emergency-font-size-2xl: 1.5rem; /* 24px */
+  --de-emergency-font-size-3xl: 1.875rem; /* 30px */
+  --de-emergency-font-size-4xl: 2.25rem; /* 36px */
+  --de-emergency-font-size-5xl: 3rem; /* 48px */
+  --de-emergency-font-size-6xl: 3.75rem; /* 60px */
+  --de-emergency-font-size-7xl: 4.5rem; /* 72px */
+  --de-emergency-font-size-8xl: 6rem; /* 96px */
+  --de-emergency-font-size-9xl: 8rem; /* 128px */
+
   --de-emergency-font:
     'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
-  --de-emergency-font-small: clamp(0.875rem, 1.5vw, 1rem);
-  --de-emergency-font-medium: clamp(1rem, 2vw, 1.25rem);
-  --de-emergency-font-title: clamp(1.5rem, 2vw, 1.75rem);
+  /* Deprecated font-size aliases, rebased on the scale. */
+  --de-emergency-font-small: clamp(
+    var(--de-emergency-font-size-sm),
+    1.5vw,
+    var(--de-emergency-font-size-base)
+  );
+  --de-emergency-font-medium: clamp(
+    var(--de-emergency-font-size-base),
+    2vw,
+    var(--de-emergency-font-size-xl)
+  );
+  --de-emergency-font-title: clamp(
+    var(--de-emergency-font-size-2xl),
+    2vw,
+    var(--de-emergency-font-size-3xl)
+  );
   --de-emergency-panel-z-index: 100;
   --de-emergency-overlay-z-index: 1000;
   --de-emergency-margin-generic: min(32rem, calc(100vw - 1.5rem));
 
-  /* Custom Background */
-  --de-emergencia-background: #f4f6f9;
-  --de-emergencia-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Crect x='0' y='0' width='1' height='1' fill='%23ffffff' fill-opacity='0.2'/%3E%3Crect x='2' y='0' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.125'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%23ffffff' fill-opacity='0.25'/%3E%3Crect x='5' y='0' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.1'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.125'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23ffffff' fill-opacity='0.2'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.15'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%23ffffff' fill-opacity='0.3'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.1'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%2394a3b8' fill-opacity='0.075'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.175'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23ffffff' fill-opacity='0.2'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23ffffff' fill-opacity='0.25'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.1'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.15'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.175'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.125'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%2394a3b8' fill-opacity='0.075'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.15'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%2394a3b8' fill-opacity='0.075'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%23ffffff' fill-opacity='0.3'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23ffffff' fill-opacity='0.2'/%3E%3C/svg%3E");
-  --de-emergencia-size: 168px 168px;
+  /* Custom background */
+  --de-emergency-background: #f4f6f9;
+  --de-emergency-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' viewBox='0 0 6 6'%3E%3Crect x='0' y='0' width='1' height='1' fill='%23ffffff' fill-opacity='0.2'/%3E%3Crect x='2' y='0' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.125'/%3E%3Crect x='4' y='0' width='1' height='1' fill='%23ffffff' fill-opacity='0.25'/%3E%3Crect x='5' y='0' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.1'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.125'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23ffffff' fill-opacity='0.2'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.15'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%23ffffff' fill-opacity='0.3'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.1'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%2394a3b8' fill-opacity='0.075'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.175'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23ffffff' fill-opacity='0.2'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23ffffff' fill-opacity='0.25'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.1'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.15'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.175'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23cbd5e1' fill-opacity='0.125'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%2394a3b8' fill-opacity='0.075'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%23e2e8f0' fill-opacity='0.15'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%2394a3b8' fill-opacity='0.075'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%23ffffff' fill-opacity='0.3'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23ffffff' fill-opacity='0.2'/%3E%3C/svg%3E");
+  --de-emergency-size: 168px 168px;
 }

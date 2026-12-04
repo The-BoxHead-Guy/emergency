@@ -97,7 +97,7 @@ describe('pre-emergency screen', () => {
     await user.type(phone, '301234');
 
     expect(phone).toHaveValue('412 1301234');
-    expect(phone.className).toContain('emergency-pre-emergency__input--valid');
+    expect(phone.className).toContain('emergency-field__control--valid');
     expect(submit).toBeEnabled();
   });
 
@@ -108,7 +108,7 @@ describe('pre-emergency screen', () => {
 
     await user.type(phone, '412 1301234');
 
-    expect(phone.className).toContain('emergency-pre-emergency__input--valid');
+    expect(phone.className).toContain('emergency-field__control--valid');
   });
 
   it('keeps the typed leading zero visible while processing it without it', async () => {
@@ -119,7 +119,7 @@ describe('pre-emergency screen', () => {
     await user.type(phone, '0412 1301234');
 
     expect(phone).toHaveValue('0412 1301234');
-    expect(phone.className).toContain('emergency-pre-emergency__input--valid');
+    expect(phone.className).toContain('emergency-field__control--valid');
 
     await user.click(screen.getByRole('button', { name: copy.emergencyAria }));
 
@@ -137,7 +137,7 @@ describe('pre-emergency screen', () => {
     await user.type(phone, '+58 412 1301234');
 
     expect(phone).toHaveValue('412 1301234');
-    expect(phone.className).toContain('emergency-pre-emergency__input--valid');
+    expect(phone.className).toContain('emergency-field__control--valid');
   });
 
   it('strips a typed 58 dialling code from the input', async () => {
@@ -148,7 +148,7 @@ describe('pre-emergency screen', () => {
     await user.type(phone, '58 412 1301234');
 
     expect(phone).toHaveValue('412 1301234');
-    expect(phone.className).toContain('emergency-pre-emergency__input--valid');
+    expect(phone.className).toContain('emergency-field__control--valid');
   });
 
   it('shows an error for an invalid phone after blur', async () => {
@@ -160,9 +160,8 @@ describe('pre-emergency screen', () => {
     await user.tab();
 
     expect(screen.getByText(preEmergencyCopy.invalidPhone)).toBeInTheDocument();
-    expect(phone.className).toContain(
-      'emergency-pre-emergency__input--invalid',
-    );
+    expect(phone).toHaveAttribute('aria-invalid', 'true');
+    expect(phone.className).toContain('emergency-field__control');
     expect(
       screen.getByRole('button', { name: copy.emergencyAria }),
     ).toBeDisabled();

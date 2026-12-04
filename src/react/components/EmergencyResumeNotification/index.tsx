@@ -21,6 +21,7 @@ export function EmergencyResumeNotification(
   return (
     <div
       className={cls('emergency-resume-notification-overlay')}
+      data-de-emergency-surface="resume"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}

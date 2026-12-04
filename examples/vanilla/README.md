@@ -12,6 +12,10 @@ Two entry points share the mock BFF on `http://localhost:8787`:
 ## Run
 
 ```bash
+# One command — mock BFF, build + copy and Vite dev server
+pnpm run lab:full
+
+# Or two terminals:
 # Terminal 1 — deterministic mock BFF + fixture switch
 pnpm run example:vanilla:mock
 

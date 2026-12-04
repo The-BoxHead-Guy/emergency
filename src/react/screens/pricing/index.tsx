@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BcvRateBadge } from '@/react/components/BcvRateBadge';
 import { EmergencyHeader } from '@/react/components/EmergencyHeader';
 import { useEmergencyController } from '@/react/hooks/useEmergencyController';
 import { useScreenNavigation } from '@/react/screens/context';
@@ -13,7 +14,7 @@ import { cls } from '@/react/classnames';
 export function PricingScreen(props: EmergencyScreenProps) {
   const { back, navigate } = useScreenNavigation();
   const client = useEmergencyController();
-  const { status, packages, retry } = usePricingPackages();
+  const { status, packages, reference, retry } = usePricingPackages();
   const [starting, setStarting] = useState<string | null>(null);
   const loading = status === 'idle' || status === 'loading';
 
@@ -104,6 +105,21 @@ export function PricingScreen(props: EmergencyScreenProps) {
               />
             ))
           : null}
+
+        {loading ? (
+          <div
+            className={cls('emergency-bcv-rate__skeleton')}
+            aria-hidden="true"
+            data-rate-skeleton="true"
+          />
+        ) : reference.present ? (
+          <BcvRateBadge
+            label={pricingCopy.referenceRate}
+            rateLabel={reference.rateLabel}
+            quotedAtLabel={reference.quotedAtLabel}
+            quotedAtIso={reference.quotedAtIso || undefined}
+          />
+        ) : null}
       </div>
     </EmergencyScreenLayout>
   );

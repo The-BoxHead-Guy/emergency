@@ -9,6 +9,7 @@ import {
 } from '@/core/phone';
 import { EmergencyFooter } from '@/react/components/EmergencyFooter';
 import { EmergencyHeader } from '@/react/components/EmergencyHeader';
+import { FormField } from '@/react/components/FormField';
 import { Icon } from '@/react/components/Icon';
 import { cls } from '@/react/classnames';
 import { useScreenNavigation } from '@/react/screens/context';
@@ -19,7 +20,6 @@ import type { EmergencyScreenProps } from '@/react/screens/types';
 export function PreEmergencyScreen(props: EmergencyScreenProps) {
   const { back } = useScreenNavigation();
   const phoneId = useId();
-  const errorId = `${phoneId}-error`;
   const permissionId = `${phoneId}-permission`;
   const [digits, setDigits] = useState('');
   const [touched, setTouched] = useState(false);
@@ -107,39 +107,41 @@ export function PreEmergencyScreen(props: EmergencyScreenProps) {
             }
           }}
         >
-          <label
-            htmlFor={phoneId}
-            className={cls('emergency-pre-emergency__label')}
-          >
-            {preEmergencyCopy.phoneLabel}
-          </label>
-          <input
+          <FormField
             id={phoneId}
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel-national"
+            label={preEmergencyCopy.phoneLabel}
             placeholder={preEmergencyCopy.phonePlaceholder}
-            className={cls(
-              'emergency-pre-emergency__input',
-              'emergency-pre-emergency__input--number',
-              valid && 'emergency-pre-emergency__input--valid',
-              invalid && 'emergency-pre-emergency__input--invalid',
+            error={invalid ? preEmergencyCopy.invalidPhone : undefined}
+            valid={valid}
+          >
+            {({
+              id,
+              labelId,
+              describedBy,
+              invalid: fieldInvalid,
+              valid: fieldValid,
+              placeholder,
+            }) => (
+              <input
+                id={id}
+                aria-labelledby={labelId}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel-national"
+                placeholder={placeholder}
+                className={cls(
+                  'emergency-field__control',
+                  'emergency-field__control--prominent',
+                  fieldValid && 'emergency-field__control--valid',
+                )}
+                value={formatVenezuelanPhone(digits)}
+                aria-invalid={fieldInvalid}
+                aria-describedby={describedBy}
+                onChange={handleChange}
+                onBlur={() => setTouched(true)}
+              />
             )}
-            value={formatVenezuelanPhone(digits)}
-            aria-invalid={invalid}
-            aria-describedby={invalid ? errorId : undefined}
-            onChange={handleChange}
-            onBlur={() => setTouched(true)}
-          />
-          {invalid ? (
-            <p
-              id={errorId}
-              role="alert"
-              className={cls('emergency-pre-emergency__error')}
-            >
-              {preEmergencyCopy.invalidPhone}
-            </p>
-          ) : null}
+          </FormField>
         </form>
       </div>
     </EmergencyScreenLayout>

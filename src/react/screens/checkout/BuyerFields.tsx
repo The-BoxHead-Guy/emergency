@@ -1,5 +1,6 @@
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import { cls } from '@/react/classnames';
+import { FormField } from '@/react/components/FormField';
 import { checkoutCopy } from '@/react/screens/checkout/copy';
 import {
   DOCUMENT_TYPES,
@@ -21,67 +22,6 @@ export interface BuyerFieldsProps {
   readonly onBlur: (field: CheckoutField) => void;
 }
 
-interface FieldProps {
-  readonly field: CheckoutField;
-  readonly label: string;
-  readonly error: string | undefined;
-  readonly valid: boolean;
-  readonly baseId: string;
-  readonly className?: string;
-  readonly hideLabel?: boolean;
-  readonly children: (props: {
-    readonly id: string;
-    readonly describedBy: string | undefined;
-    readonly invalid: boolean;
-    readonly valid: boolean;
-  }) => ReactNode;
-}
-
-function Field({
-  field,
-  label,
-  error,
-  valid,
-  baseId,
-  className,
-  hideLabel,
-  children,
-}: FieldProps) {
-  const id = `${baseId}-${field}`;
-  const errorId = `${id}-error`;
-
-  return (
-    <div
-      className={cls(
-        'emergency-checkout__field',
-        className ?? false,
-        valid && 'emergency-checkout__field--valid',
-      )}
-    >
-      {hideLabel ? null : (
-        <label className={cls('emergency-checkout__label')} htmlFor={id}>
-          {label}
-        </label>
-      )}
-      {children({
-        id,
-        describedBy: error === undefined ? undefined : errorId,
-        invalid: error !== undefined,
-        valid,
-      })}
-      {error === undefined ? null : (
-        <p
-          className={cls('emergency-checkout__error')}
-          id={errorId}
-          role="alert"
-        >
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function BuyerFields({
   values,
   errors,
@@ -94,11 +34,14 @@ export function BuyerFields({
   const documentLabelId = `${baseId}-identity-document`;
   const documentNumberId = `${baseId}-documentNumber`;
 
-  const inputClass = (valid: boolean, extra: string | false = false): string =>
+  const controlClass = (
+    valid: boolean,
+    extra: string | false = false,
+  ): string =>
     cls(
-      'emergency-checkout__input',
+      'emergency-field__control',
       extra,
-      valid && 'emergency-checkout__input--valid',
+      valid && 'emergency-field__control--valid',
     );
 
   return (
@@ -110,20 +53,21 @@ export function BuyerFields({
         {checkoutCopy.buyerTitle}
       </h3>
 
-      <Field
-        field="name"
+      <FormField
+        id={`${baseId}-name`}
         label={checkoutCopy.name}
         error={errors.name}
         valid={validFields.has('name')}
-        baseId={baseId}
+        placeholder={checkoutCopy.namePlaceholder}
       >
-        {({ id, describedBy, invalid, valid }) => (
+        {({ id, labelId, describedBy, invalid, valid, placeholder }) => (
           <input
             id={id}
-            className={inputClass(valid)}
+            aria-labelledby={labelId}
+            className={controlClass(valid)}
             type="text"
             autoComplete="name"
-            placeholder="Ej. Ana Pérez"
+            placeholder={placeholder}
             value={values.name}
             disabled={disabled}
             aria-invalid={invalid || undefined}
@@ -132,7 +76,7 @@ export function BuyerFields({
             onBlur={() => onBlur('name')}
           />
         )}
-      </Field>
+      </FormField>
 
       <div
         className={cls('emergency-checkout__field-group')}
@@ -147,22 +91,21 @@ export function BuyerFields({
           {checkoutCopy.identityDocument}
         </label>
         <div className={cls('emergency-checkout__field-row')}>
-          <Field
-            field="documentType"
+          <FormField
+            id={`${baseId}-documentType`}
             label={checkoutCopy.documentType}
             error={errors.documentType}
             valid={validFields.has('documentType')}
-            baseId={baseId}
-            className="emergency-checkout__field--document-type"
             hideLabel
+            className={cls('emergency-checkout__field--document-type')}
           >
-            {({ id, describedBy, invalid, valid }) => (
+            {({ id, labelId, describedBy, invalid, valid }) => (
               <select
                 id={id}
-                className={inputClass(valid, 'emergency-checkout__select')}
+                aria-labelledby={labelId}
+                className={controlClass(valid, 'emergency-checkout__select')}
                 value={values.documentType}
                 disabled={disabled}
-                aria-label={checkoutCopy.documentType}
                 aria-invalid={invalid || undefined}
                 aria-describedby={describedBy}
                 onBlur={() => onBlur('documentType')}
@@ -179,26 +122,26 @@ export function BuyerFields({
                 ))}
               </select>
             )}
-          </Field>
+          </FormField>
 
-          <Field
-            field="documentNumber"
+          <FormField
+            id={documentNumberId}
             label={checkoutCopy.documentNumber}
             error={errors.documentNumber}
             valid={validFields.has('documentNumber')}
-            baseId={baseId}
             hideLabel
+            placeholder={checkoutCopy.documentNumberPlaceholder}
           >
-            {({ id, describedBy, invalid, valid }) => (
+            {({ id, labelId, describedBy, invalid, valid, placeholder }) => (
               <input
                 id={id}
-                className={inputClass(valid)}
+                aria-labelledby={labelId}
+                className={controlClass(valid)}
                 type="text"
                 inputMode="numeric"
-                placeholder="Ej. 12345678"
+                placeholder={placeholder}
                 value={values.documentNumber}
                 disabled={disabled}
-                aria-label={checkoutCopy.documentNumber}
                 aria-invalid={invalid || undefined}
                 aria-describedby={describedBy}
                 onChange={(event) =>
@@ -207,24 +150,25 @@ export function BuyerFields({
                 onBlur={() => onBlur('documentNumber')}
               />
             )}
-          </Field>
+          </FormField>
         </div>
       </div>
 
-      <Field
-        field="email"
+      <FormField
+        id={`${baseId}-email`}
         label={checkoutCopy.email}
         error={errors.email}
         valid={validFields.has('email')}
-        baseId={baseId}
+        placeholder={checkoutCopy.emailPlaceholder}
       >
-        {({ id, describedBy, invalid, valid }) => (
+        {({ id, labelId, describedBy, invalid, valid, placeholder }) => (
           <input
             id={id}
-            className={inputClass(valid)}
+            aria-labelledby={labelId}
+            className={controlClass(valid)}
             type="email"
             autoComplete="email"
-            placeholder="Ej. ana@example.com"
+            placeholder={placeholder}
             value={values.email}
             disabled={disabled}
             aria-invalid={invalid || undefined}
@@ -233,23 +177,24 @@ export function BuyerFields({
             onBlur={() => onBlur('email')}
           />
         )}
-      </Field>
+      </FormField>
 
-      <Field
-        field="phone"
+      <FormField
+        id={`${baseId}-phone`}
         label={checkoutCopy.phone}
         error={errors.phone}
         valid={validFields.has('phone')}
-        baseId={baseId}
+        placeholder={checkoutCopy.phonePlaceholder}
       >
-        {({ id, describedBy, invalid, valid }) => (
+        {({ id, labelId, describedBy, invalid, valid, placeholder }) => (
           <input
             id={id}
-            className={inputClass(valid)}
+            aria-labelledby={labelId}
+            className={controlClass(valid)}
             type="tel"
             inputMode="tel"
             autoComplete="tel"
-            placeholder="0412XXXXXXX"
+            placeholder={placeholder}
             value={values.phone}
             disabled={disabled}
             aria-invalid={invalid || undefined}
@@ -258,21 +203,22 @@ export function BuyerFields({
             onBlur={() => onBlur('phone')}
           />
         )}
-      </Field>
+      </FormField>
 
-      <Field
-        field="billingAddress"
+      <FormField
+        id={`${baseId}-billingAddress`}
         label={checkoutCopy.billingAddress}
         error={errors.billingAddress}
         valid={validFields.has('billingAddress')}
-        baseId={baseId}
+        placeholder={checkoutCopy.billingAddressPlaceholder}
       >
-        {({ id, describedBy, invalid, valid }) => (
+        {({ id, labelId, describedBy, invalid, valid, placeholder }) => (
           <textarea
             id={id}
-            className={inputClass(valid)}
+            aria-labelledby={labelId}
+            className={controlClass(valid)}
             rows={2}
-            placeholder="Ej. Av. Principal, Caracas"
+            placeholder={placeholder}
             value={values.billingAddress}
             disabled={disabled}
             aria-invalid={invalid || undefined}
@@ -281,7 +227,7 @@ export function BuyerFields({
             onBlur={() => onBlur('billingAddress')}
           />
         )}
-      </Field>
+      </FormField>
     </section>
   );
 }

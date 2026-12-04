@@ -14,6 +14,7 @@ export async function mountPanel(controller: TestController): Promise<void> {
   renderEmergency(controller);
 
   await act(async () => {
+    await controller.client.resume();
     controller.client.open();
   });
 }

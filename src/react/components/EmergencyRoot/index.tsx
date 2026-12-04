@@ -3,6 +3,7 @@ import { EmergencyPanel } from '@/react/components/EmergencyPanel';
 import { EmergencyResumeNotification } from '@/react/components/EmergencyResumeNotification';
 import { useEmergencyController } from '@/react/hooks/useEmergencyController';
 import { useEmergencyStore } from '@/react/hooks/useEmergencyStore';
+import { usePricingQuery } from '@/react/hooks/usePricingQuery';
 
 const BUSY_PHASES: readonly EmergencyPhaseName[] = [
   'initializing',
@@ -33,6 +34,8 @@ export function EmergencyRoot() {
   const simulationConfirmation = useEmergencyStore(
     (state) => state.simulationConfirmation,
   );
+
+  usePricingQuery({ enabled: panelOpen && phase.kind === 'ready' });
 
   const active = snapshot?.active === true;
   const busy = BUSY_PHASES.includes(phase.kind);

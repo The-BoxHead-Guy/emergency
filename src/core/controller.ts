@@ -27,7 +27,7 @@ import {
   toCreditHistoryPage,
   toCreditSummary,
 } from '@/core/credits';
-import type { CreditsState } from '@/core/credits';
+import type { CreditPack, CreditsState } from '@/core/credits';
 import {
   createPusherRealtimeProvider,
   type RealtimeProvider,
@@ -59,11 +59,18 @@ import type {
   MessageKind,
   PanelCloseReason,
   PanelOpenReason,
+  PricingFetchOptions,
   PricingState,
   RealtimeStatus,
   Responder,
   SimulationResult,
 } from '@/core/types';
+import {
+  PRICING_QUERY_STALE_TIME_MS,
+  makePricingQueryKey,
+  type PricingCache,
+  type PricingQueryDescriptor,
+} from '@/core/pricing-cache';
 
 const MAX_MESSAGES = 20;
 const RECONCILE_THROTTLE_MS = 1500;
@@ -82,12 +89,15 @@ export interface EmergencyControllerDeps {
   readonly checkoutPollBudgetMs?: number;
   /** Pack catalog client; the default reads the BFF. */
   readonly packs?: ReturnType<typeof createCreditPacksClient>;
+  /** Optional query cache; TanStack Query is injected by the mount root. */
+  readonly pricingCache?: PricingCache;
 }
 
 export interface EmergencyController {
   readonly client: EmergencyClient;
   readonly store: EmergencyStore;
   readonly events: EmergencyEventEmitter;
+  readonly pricingQuery: PricingQueryDescriptor;
 }
 
 interface FailOptions {
@@ -126,6 +136,7 @@ export function createEmergencyController(
     createCreditPacksClient({
       bffBaseUrl: config.bffBaseUrl,
       timeoutMs: config.requestTimeoutMs,
+      ...(deps.pricingCache === undefined ? {} : { cacheTtlMs: 0 }),
     });
   const checkoutPollDelaysMs =
     deps.checkoutPollDelaysMs ?? DEFAULT_CHECKOUT_POLL_DELAYS_MS;
@@ -133,7 +144,6 @@ export function createEmergencyController(
     deps.checkoutPollBudgetMs ?? CHECKOUT_POLL_BUDGET_MS;
 
   let sessionPromise: Promise<void> | null = null;
-  let packsRequest: Promise<void> | null = null;
   let checkoutPollTimer: ReturnType<typeof setTimeout> | null = null;
   let checkoutPollToken = 0;
   let destinationsToken = 0;
@@ -988,63 +998,72 @@ export function createEmergencyController(
     }
   }
 
-  async function performPacksFetch(
-    options: CreditsFetchOptions,
-  ): Promise<void> {
-    const silent = options.silent === true;
-
-    if (!silent) {
-      patchPricing({ status: 'loading', error: null });
-    }
-
+  async function loadPricing(): Promise<readonly CreditPack[]> {
     try {
       const [packs] = await Promise.all([
         packsClient.fetchCreditPacks(),
         bff.checkoutConfig().then(
-          (config) => {
+          (next) => {
             if (!get().destroyed) {
-              patchCheckout({ config });
+              patchCheckout({ config: next });
             }
           },
           () => undefined,
         ),
       ]);
 
-      if (get().destroyed) {
-        return;
+      if (!get().destroyed) {
+        patchPricing({ status: 'ready', packs, error: null });
       }
 
-      patchPricing({ status: 'ready', packs, error: null });
+      return packs;
     } catch (error) {
-      if (get().destroyed) {
-        return;
+      const normalized = toEmergencyError(error, 'network');
+
+      if (!get().destroyed) {
+        patchPricing({ status: 'error', error: normalized });
       }
 
-      if (silent && get().pricing.packs.length > 0) {
-        return;
-      }
-
-      patchPricing({
-        status: 'error',
-        error: toEmergencyError(error, 'network'),
-      });
+      throw normalized;
     }
   }
 
-  function fetchPacks(options: CreditsFetchOptions = {}): Promise<void> {
+  const pricingQuery: PricingQueryDescriptor = {
+    queryKey: makePricingQueryKey(config.bffBaseUrl, config.code),
+    queryFn: loadPricing,
+    staleTime: PRICING_QUERY_STALE_TIME_MS,
+  };
+
+  async function fetchPacks(options: PricingFetchOptions = {}): Promise<void> {
     if (get().destroyed) {
-      return Promise.resolve();
+      return;
     }
 
-    if (packsRequest) {
-      return packsRequest;
+    if (options.silent !== true) {
+      patchPricing({ status: 'loading', error: null });
     }
 
-    packsRequest = performPacksFetch(options).finally(() => {
-      packsRequest = null;
-    });
+    const descriptor: PricingQueryDescriptor =
+      options.force === true ? { ...pricingQuery, staleTime: 0 } : pricingQuery;
 
-    return packsRequest;
+    try {
+      const packs = deps.pricingCache
+        ? await deps.pricingCache.fetchQuery(descriptor)
+        : await descriptor.queryFn();
+
+      if (!get().destroyed) {
+        const current = get().pricing;
+
+        // Keeps the store in sync with the resolved catalog.
+        if (current.status !== 'ready' || current.packs !== packs) {
+          patchPricing({ status: 'ready', packs, error: null });
+        }
+      }
+    } catch {
+      if (options.silent === true && get().pricing.packs.length > 0) {
+        patchPricing({ status: 'ready', error: null });
+      }
+    }
   }
 
   function stopCheckoutPolling(): void {
@@ -1113,8 +1132,7 @@ export function createEmergencyController(
       return quote;
     }
 
-    packsClient.clearCache();
-    await fetchPacks({ silent: true });
+    await fetchPacks({ force: true, silent: true });
     quote = findQuote(displayableId);
 
     return quote !== null && quoteIsFresh(quote.expiresAt) ? quote : null;
@@ -1609,6 +1627,7 @@ export function createEmergencyController(
     }
 
     bff.destroy();
+    deps.pricingCache?.clear(pricingQuery.queryKey);
     realtimeSubscription?.disconnect();
     realtimeSubscription = null;
     subscribedPhones = [];
@@ -1641,6 +1660,7 @@ export function createEmergencyController(
   }
 
   const client: EmergencyClient = {
+    pricingQuery,
     open,
     close,
     destroy,
@@ -1696,5 +1716,5 @@ export function createEmergencyController(
     setContactPhone: (phone) => patch({ contactPhone: phone }),
   };
 
-  return { client, store, events };
+  return { client, store, events, pricingQuery };
 }

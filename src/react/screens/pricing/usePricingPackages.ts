@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { CreditPack, CreditPackQuote } from '@/core/credits';
+import { isEmergencyError } from '@/core/errors';
 import type { EmergencyError, PricingStatus } from '@/core/types';
 import { useEmergencyContext } from '@/react/context';
 import { useEmergencyStore } from '@/react/hooks/useEmergencyStore';
+import { usePricingQuery } from '@/react/hooks/usePricingQuery';
 import { pricingCopy } from '@/react/screens/pricing/copy';
 import {
   formatPriceLabel,
@@ -22,6 +24,7 @@ export interface PricingPackage {
   readonly totalLabel: string;
   readonly rateLabel: string;
   readonly quotedAtLabel: string;
+  readonly quotedAtIso: string;
   readonly rounds: number;
   readonly roundsNote: string;
   readonly highlighted: boolean;
@@ -30,9 +33,17 @@ export interface PricingPackage {
   readonly disabledReason: string;
 }
 
+export interface PricingReference {
+  readonly rateLabel: string;
+  readonly quotedAtLabel: string;
+  readonly quotedAtIso: string;
+  readonly present: boolean;
+}
+
 export interface PricingPackagesState {
   readonly status: PricingStatus;
   readonly packages: readonly PricingPackage[];
+  readonly reference: PricingReference;
   readonly error: EmergencyError | null;
   readonly retry: () => void;
 }
@@ -82,6 +93,7 @@ export function toPricingPackage(
     rateLabel:
       quote === null ? '' : formatRateLabel(quote.exchangeRate, locale),
     quotedAtLabel: quote === null ? '' : formatQuotedAt(quote.quotedAt),
+    quotedAtIso: quote === null ? '' : (quote.quotedAt ?? ''),
     rounds: pack.rounds,
     roundsNote:
       pack.roundsNote !== null && pack.roundsNote.trim() !== ''
@@ -95,34 +107,62 @@ export function toPricingPackage(
 }
 
 export function usePricingPackages(): PricingPackagesState {
-  const { client, config } = useEmergencyContext();
-  const pricing = useEmergencyStore((state) => state.pricing);
+  const { client, config, queryClient } = useEmergencyContext();
+  const query = usePricingQuery({ enabled: false });
   const checkoutConfig = useEmergencyStore((state) => state.checkout.config);
+  const packs = query.data ?? [];
 
-  useEffect(() => {
-    void client.fetchPacks();
-  }, [client]);
+  const status: PricingStatus = query.isError
+    ? 'error'
+    : query.data !== undefined
+      ? 'ready'
+      : query.isFetching
+        ? 'loading'
+        : 'idle';
 
   const packages = useMemo(
     () =>
-      pricing.packs.map((pack) =>
+      packs.map((pack) =>
         toPricingPackage(
           pack,
           checkoutConfig === null ? null : checkoutConfig.enabled,
           config.locale ?? 'es',
         ),
       ),
-    [checkoutConfig, config.locale, pricing.packs],
+    [checkoutConfig, config.locale, packs],
   );
 
+  const reference = useMemo<PricingReference>(() => {
+    const quoted = packages.find((pkg) => pkg.rateLabel !== '');
+
+    if (quoted === undefined) {
+      return {
+        rateLabel: '',
+        quotedAtLabel: '',
+        quotedAtIso: '',
+        present: false,
+      };
+    }
+
+    return {
+      rateLabel: quoted.rateLabel,
+      quotedAtLabel: quoted.quotedAtLabel,
+      quotedAtIso: quoted.quotedAtIso,
+      present: true,
+    };
+  }, [packages]);
+
   const retry = useCallback(() => {
-    void client.fetchPacks();
-  }, [client]);
+    void queryClient.invalidateQueries({
+      queryKey: client.pricingQuery.queryKey,
+    });
+  }, [client, queryClient]);
 
   return {
-    status: pricing.status,
+    status,
     packages,
-    error: pricing.error,
+    reference,
+    error: isEmergencyError(query.error) ? query.error : null,
     retry,
   };
 }

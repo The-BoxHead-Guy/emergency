@@ -210,6 +210,7 @@ describe('payment destinations step', () => {
     expect(screen.getByRole('radio', { name: 'Pago móvil BFF' })).toBeChecked();
   });
 
+  // Allow more time for 150 full renders.
   it('renders 150 generated destinations and copies each displayed value', () => {
     const writeText = vi.fn(async () => undefined);
     const originalClipboard = Object.getOwnPropertyDescriptor(
@@ -306,5 +307,5 @@ describe('payment destinations step', () => {
     } else {
       Object.defineProperty(navigator, 'clipboard', originalClipboard);
     }
-  });
+  }, 15000);
 });

@@ -60,6 +60,7 @@ describe('toPricingPackage', () => {
       totalLabel: 'Bs. 6.470,00',
       rateLabel: '924,3534',
       quotedAtLabel: formatQuotedAt('2026-11-26T15:00:00+00:00'),
+      quotedAtIso: '2026-11-26T15:00:00+00:00',
       rounds: 33,
       roundsNote: 'Rondas calculadas con 3 contactos de emergencia.',
       highlighted: false,

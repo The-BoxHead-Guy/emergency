@@ -414,8 +414,25 @@
         const match = labels.find(
           (candidate) => candidate.textContent?.trim() === label
         );
+        const byLabel = match?.htmlFor
+          ? document.getElementById(match.htmlFor)
+          : null;
 
-        return match?.htmlFor ? document.getElementById(match.htmlFor) : null;
+        if (byLabel) {
+          return byLabel;
+        }
+
+        const controls = Array.from(
+          document.querySelectorAll(
+            '#emergency-root input, #emergency-root select, #emergency-root textarea'
+          )
+        );
+
+        return (
+          controls.find(
+            (candidate) => candidate.getAttribute('aria-label') === label
+          ) ?? null
+        );
       }
 
       function setFieldValue(label, value) {
@@ -500,7 +517,7 @@
 
       async function goToDestination(scenarioName = 'default') {
         await startCheckout(scenarioName);
-        await clickButton('Siguiente');
+        await clickEnabledButton('Siguiente');
         await waitForText('Paso 2 de 4');
         await fillBilling();
       }
@@ -512,6 +529,15 @@
       }
 
       async function fillConfirmation() {
+        await waitFor(() => {
+          const select = fieldByLabel('Banco de origen');
+
+          return (
+            select instanceof HTMLSelectElement &&
+            !select.disabled &&
+            Array.from(select.options).some((option) => option.value === '0105')
+          );
+        }, 'Origin banks not ready');
         setFieldValue('Banco de origen', '0105');
         setFieldValue('Referencia', '12345678');
         setFieldValue('Teléfono de origen', '04121231234');
@@ -639,7 +665,7 @@
         },
         'checkout-step-2': async () => {
           await startCheckout();
-          await clickButton('Siguiente');
+          await clickEnabledButton('Siguiente');
           await waitForText('Paso 2 de 4');
         },
         'checkout-step-3-transfer': async () => {

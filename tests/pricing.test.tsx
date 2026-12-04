@@ -69,6 +69,9 @@ async function openPricing(
 ) {
   const user = userEvent.setup();
   setup(controller);
+  await act(async () => {
+    await controller.client.resume();
+  });
   await open(controller);
 
   await user.click(screen.getByRole('button', { name: primaryCopy.recharge }));
@@ -121,11 +124,64 @@ describe('pricing screen', () => {
     expect(within(pricing).getAllByText('por alerta')).toHaveLength(2);
     expect(within(pricing).getByText('Bs. 6.470,00')).toBeInTheDocument();
     expect(within(pricing).getByText('Bs. 11.095,72')).toBeInTheDocument();
+    expect(within(pricing).getAllByText(/Bs\. 924,3534/)).toHaveLength(1);
+
+    const rateTitle = within(pricing).getByText(pricingCopy.referenceRate);
+    const rate = within(pricing).getByText(/Bs\. 924,3534/);
+
     expect(
-      within(pricing).getAllByText(/Tipo de Cambio de Referencia/),
-    ).toHaveLength(2);
+      rateTitle.compareDocumentPosition(rate) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    for (const packageName of ['PAQUETE 1', 'PAQUETE 2']) {
+      const card = within(pricing).getByText(packageName).closest('section');
+
+      expect(card instanceof HTMLElement).toBe(true);
+
+      if (card instanceof HTMLElement) {
+        expect(within(card).queryByText(/Bs\. 924,3534/)).toBeNull();
+      }
+    }
+
+    const lastCard = within(pricing).getByText('PAQUETE 2').closest('section');
+
+    expect(lastCard instanceof HTMLElement).toBe(true);
+
+    if (lastCard instanceof HTMLElement) {
+      expect(
+        lastCard.compareDocumentPosition(rate) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+
     expect(within(pricing).getByText('33')).toBeInTheDocument();
     expect(within(pricing).getByText('66')).toBeInTheDocument();
+  });
+
+  it('omits the reference badge when no pack carries a quote', async () => {
+    packsGet.mockImplementation(async (config: { url?: string }) => {
+      if (config.url === '/packs') {
+        return {
+          data: {
+            packs: packsResponse.packs.map((pack) => ({
+              ...pack,
+              checkout: null,
+            })),
+          },
+          status: 200,
+        };
+      }
+
+      throw new Error(`Unexpected pack request: ${config.url ?? 'unknown'}`);
+    });
+
+    const { pricing } = await openPricing();
+
+    expect(await within(pricing).findByText('PAQUETE 1')).toBeInTheDocument();
+    expect(within(pricing).queryByText(/Bs\. 924,3534/)).toBeNull();
+    expect(within(pricing).queryByText(pricingCopy.referenceRate)).toBeNull();
+    expect(pricing.querySelector('[data-rate-skeleton="true"]')).toBeNull();
   });
 
   it('omits the per-alert stat when the BFF sends no price_per_alert', async () => {
@@ -163,6 +219,8 @@ describe('pricing screen', () => {
     const { pricing } = await openPricing();
 
     expect(pricing.querySelectorAll('[data-skeleton="true"]')).toHaveLength(2);
+    expect(pricing.querySelector('[data-rate-skeleton="true"]')).not.toBeNull();
+    expect(within(pricing).queryByText(/Bs\. 924,3534/)).toBeNull();
     expect(within(pricing).getByRole('status')).toHaveTextContent(
       pricingCopy.loading,
     );
@@ -173,6 +231,8 @@ describe('pricing screen', () => {
 
     expect(await within(pricing).findByText('PAQUETE 1')).toBeInTheDocument();
     expect(pricing.querySelectorAll('[data-skeleton="true"]')).toHaveLength(0);
+    expect(pricing.querySelector('[data-rate-skeleton="true"]')).toBeNull();
+    expect(within(pricing).getAllByText(/Bs\. 924,3534/)).toHaveLength(1);
   });
 
   it('shows the best-value badge only on the featured package', async () => {
@@ -199,7 +259,7 @@ describe('pricing screen', () => {
 
       attempts += 1;
 
-      if (attempts === 1) {
+      if (attempts <= 2) {
         throw new Error('Network down');
       }
 
@@ -211,13 +271,14 @@ describe('pricing screen', () => {
     expect(
       await within(pricing).findByText(pricingCopy.loadError),
     ).toBeInTheDocument();
+    expect(within(pricing).queryByText(/Bs\. 924,3534/)).toBeNull();
 
     await user.click(
       within(pricing).getByRole('button', { name: pricingCopy.retry }),
     );
 
     expect(await within(pricing).findByText('PAQUETE 1')).toBeInTheDocument();
-    expect(packsCalls()).toBe(2);
+    expect(packsCalls()).toBe(3);
   });
 
   it('renders an empty state when the catalog has no packages', async () => {
@@ -234,6 +295,7 @@ describe('pricing screen', () => {
     expect(
       await within(pricing).findByText(pricingCopy.empty),
     ).toBeInTheDocument();
+    expect(within(pricing).queryByText(/Bs\. 924,3534/)).toBeNull();
   });
 
   it('does not refetch when returning to pricing within the cache TTL', async () => {

@@ -31,7 +31,9 @@ Implementation: `wizard.ts` (ids, order, labels), `CheckoutSummary.tsx`,
 - `Descuento` only when `quote.discount` exists and is non-zero
 - `IVA` = `quote.tax`
 - `Total a pagar` = `quote.total`
-- `Tipo de Cambio de Referencia Bs. {rate} · {quotedAt}`
+- one compact `BcvRateBadge` (`Tipo de Cambio de Referencia`, `Bs. {rate}` and
+  the quote time), shared with the pricing screen; see
+  [`pricing-screen.md`](screens/pricing-screen.md#reference-rate-badge)
 
 Amounts render as `Bs. 6.470,00` (the currency prefix comes first). The quote
 timestamp is formatted in Venezuela local time as
@@ -49,10 +51,11 @@ step action stays disabled until every billing field is valid.
 
 Validation runs on blur, re-runs on change only after the field was blurred,
 and clears the error as soon as the value becomes valid. Valid touched fields
-get the success outline (`emergency-checkout__input--valid`) without extra
+get the success border (`emergency-field__control--valid`) without extra
 “valid” copy. Untouched and disabled fields never show success. `validateField`,
 `validateStep` and `validateCheckoutForm` live in `validation.ts`; the first
-invalid field receives focus after a failed form submit.
+invalid field receives focus after a failed form submit. The shared field
+primitive is documented in [`form-fields.md`](form-fields.md).
 
 ## Step 3 — payment destinations
 

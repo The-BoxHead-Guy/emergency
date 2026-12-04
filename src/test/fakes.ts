@@ -17,6 +17,10 @@ import type {
   SessionResponse,
 } from '@/core/bff-types';
 import type { CreditPacksClient } from '@/core/credit-packs-client';
+import type {
+  PricingCache,
+  PricingQueryDescriptor,
+} from '@/core/pricing-cache';
 import {
   createEmergencyController,
   type EmergencyController,
@@ -190,6 +194,58 @@ export function createFakePacks(
       async () => packs,
     ),
     clearCache: vi.fn<CreditPacksClient['clearCache']>(),
+  };
+}
+
+export interface FakePricingCache extends PricingCache {
+  fetchQuery: ReturnType<typeof vi.fn<PricingCache['fetchQuery']>>;
+  clear: ReturnType<typeof vi.fn<PricingCache['clear']>>;
+  readonly networkCalls: number;
+}
+
+/** In-memory `PricingCache` for core tests. */
+export function createFakePricingCache(
+  options: {
+    readonly now?: () => number;
+  } = {},
+): FakePricingCache {
+  const now = options.now ?? (() => Date.now());
+  const entries = new Map<
+    string,
+    { readonly packs: readonly CreditPack[]; readonly updatedAt: number }
+  >();
+  const keyOf = (queryKey: readonly unknown[]): string =>
+    JSON.stringify(queryKey);
+  let networkCalls = 0;
+
+  const fetchQuery = vi.fn<PricingCache['fetchQuery']>(
+    async (descriptor: PricingQueryDescriptor) => {
+      const key = keyOf(descriptor.queryKey);
+      const entry = entries.get(key);
+
+      if (
+        entry !== undefined &&
+        now() - entry.updatedAt < descriptor.staleTime
+      ) {
+        return entry.packs;
+      }
+
+      const packs = await descriptor.queryFn();
+      networkCalls += 1;
+      entries.set(key, { packs, updatedAt: now() });
+
+      return packs;
+    },
+  );
+
+  return {
+    fetchQuery,
+    clear: vi.fn<PricingCache['clear']>((queryKey) => {
+      entries.delete(keyOf(queryKey));
+    }),
+    get networkCalls() {
+      return networkCalls;
+    },
   };
 }
 
