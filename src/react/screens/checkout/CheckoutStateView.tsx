@@ -1,4 +1,3 @@
-import type { CreditsState } from '@/core/credits';
 import type { CheckoutState } from '@/core/types';
 import { cls } from '@/react/classnames';
 import {
@@ -10,7 +9,6 @@ import { SuccessNextSteps } from '@/react/screens/checkout/SuccessNextSteps';
 
 export interface CheckoutStateViewProps {
   readonly checkout: CheckoutState;
-  readonly credits: CreditsState;
   readonly onRefresh: () => void;
   readonly onDone: () => void;
   readonly onBackToPricing: () => void;
@@ -18,7 +16,6 @@ export interface CheckoutStateViewProps {
 
 export function CheckoutStateView({
   checkout,
-  credits,
   onRefresh,
   onDone,
   onBackToPricing,
@@ -27,9 +24,7 @@ export function CheckoutStateView({
   const purchaseId = result?.purchase_id ?? statusDetail?.purchase_id ?? null;
 
   if (status === 'success') {
-    return (
-      <SuccessNextSteps checkout={checkout} credits={credits} onDone={onDone} />
-    );
+    return <SuccessNextSteps onDone={onDone} />;
   }
 
   if (status === 'pending' || status === 'verifying') {

@@ -213,6 +213,16 @@ export type CheckoutFailureKind =
 
 export type CheckoutBanksStatus = 'idle' | 'loading' | 'ready' | 'error';
 
+/**
+ * Background lifecycle of the credit grant after the purchase is confirmed.
+ */
+export type CheckoutCreditsStatus =
+  | 'idle'
+  | 'pending'
+  | 'retrying'
+  | 'confirmed'
+  | 'failed';
+
 export type CheckoutDestinationsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export type CheckoutDocumentType = 'V' | 'E' | 'J' | 'G' | 'P' | 'C';
@@ -275,6 +285,7 @@ export interface CheckoutSubmission {
 
 export interface CheckoutState {
   readonly status: CheckoutStatus;
+  readonly creditsStatus: CheckoutCreditsStatus;
   readonly packId: string | null;
   readonly quote: CreditPackQuote | null;
   readonly config: CheckoutConfigResponse | null;

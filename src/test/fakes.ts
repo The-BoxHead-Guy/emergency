@@ -498,6 +498,8 @@ export function createTestController(
     realtime: realtime.provider,
     checkoutPollDelaysMs: [1, 1, 1],
     checkoutPollBudgetMs: 3,
+    creditsPollDelaysMs: [1],
+    creditsRetryAfterMs: 2,
     ...overrides,
   });
 

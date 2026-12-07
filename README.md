@@ -127,7 +127,9 @@ per-alert price; an absent field renders no per-alert label.
 
 The four-step checkout wizard (summary, billing, payment destinations and
 confirmation) is documented in
-[docs/features/checkout-wizard.md](docs/features/checkout-wizard.md).
+[docs/features/checkout-wizard.md](docs/features/checkout-wizard.md). A `201
+verified` confirms the purchase and paints the success surface immediately; the
+credit grant keeps resolving in the background without blocking it.
 
 Invalid roots or codes do not throw into the host page. `mount()` reports a
 `configuration` error through `onEvent('emergency:failed', …)`, logs it, and
@@ -145,7 +147,7 @@ client.loadCreditHistory(page?, perPage?) // GET /credits/history
 client.fetchPacks()      // GET /packs and stores the pricing catalog
 client.beginCheckout(displayableId) // Selects a pack and loads its quote
 client.loadPaymentDestinations(rail, bank?) // GET /checkout/payment-destinations
-client.submitCheckout(submission)   // POST /checkout and verifies the purchase
+client.submitCheckout(submission)   // POST /checkout; 201 verified confirms the purchase
 client.refreshCheckoutStatus()      // Re-reads GET /checkout/{purchaseId}
 client.resetCheckout()   // Clears the checkout slice
 client.activate()        // Requests geolocation, then POST /activate

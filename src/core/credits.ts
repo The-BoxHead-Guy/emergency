@@ -158,6 +158,78 @@ export function createCreditsState(): CreditsState {
   };
 }
 
+/** Normalized post-payment grant state read from `GET /checkout/{id}`. */
+export interface CheckoutCreditsOutcome {
+  readonly confirmed: boolean;
+  readonly failed: boolean;
+  readonly balance: number | null;
+  readonly rounds: number | null;
+  readonly alerts: number | null;
+}
+
+/** Terminal credits phases derived from one status payload. */
+export type CheckoutCreditsPhase = 'confirmed' | 'failed' | 'retrying' | null;
+
+function readCreditsRecord(value: unknown): Record<string, unknown> | null {
+  return isRecord(value) ? value : null;
+}
+
+function readRecharge(status: unknown): Record<string, unknown> | null {
+  const record = readCreditsRecord(status);
+
+  if (record === null) {
+    return null;
+  }
+
+  const stages = readCreditsRecord(record['stages']);
+
+  return stages === null ? null : readCreditsRecord(stages['recharge']);
+}
+
+function readFiniteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Reads the grant outcome from an untrusted `GET /checkout/{id}` payload.
+ * Malformed input yields an empty outcome instead of throwing.
+ */
+export function readCheckoutCredits(status: unknown): CheckoutCreditsOutcome {
+  const record = readCreditsRecord(status) ?? {};
+  const credits = readCreditsRecord(record['credits']);
+  const recharge = readRecharge(status);
+  const stageStatus = recharge?.['status'];
+
+  return {
+    confirmed: credits?.['confirmed'] === true || stageStatus === 'succeeded',
+    failed: stageStatus === 'failed' || stageStatus === 'skipped',
+    balance: readFiniteNumber(credits?.['balance']),
+    rounds: readFiniteNumber(credits?.['rounds']),
+    alerts: readFiniteNumber(credits?.['alerts']),
+  };
+}
+
+/**
+ * Maps one grant outcome to the next credits phase. `elapsed` is the time spent
+ * polling; `retryAfter` is when an unconfirmed grant turns to `retrying`.
+ */
+export function resolveCheckoutCreditsPhase(
+  outcome: CheckoutCreditsOutcome,
+  current: string,
+  elapsed: number,
+  retryAfter: number,
+): CheckoutCreditsPhase {
+  if (outcome.confirmed) {
+    return 'confirmed';
+  }
+
+  if (outcome.failed) {
+    return 'failed';
+  }
+
+  return elapsed >= retryAfter && current === 'pending' ? 'retrying' : null;
+}
+
 const CHECKOUT_RAILS: readonly CheckoutMethod[] = [
   'mobile_payment',
   'bank_transfer',

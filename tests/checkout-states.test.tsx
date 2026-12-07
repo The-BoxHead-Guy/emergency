@@ -1,8 +1,10 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CheckoutResultPayload } from '@/core/bff-types';
 import { createEmergencyError } from '@/core/errors';
 import { checkoutCopy } from '@/react/screens/checkout/copy';
+import { ProcessingOverlay } from '@/react/screens/checkout/ProcessingOverlay';
+import { SuccessNextSteps } from '@/react/screens/checkout/SuccessNextSteps';
 import { createFakeBff, createTestController } from '@/test/fakes';
 import {
   fillConfirmation,
@@ -10,6 +12,25 @@ import {
   openCheckout,
   type TestController,
 } from '@tests/checkout-flow';
+
+const verifiedResult: CheckoutResultPayload = {
+  purchase_id: 'purchase-1',
+  status: 'verified',
+  reason: null,
+  retryable: false,
+  expected_amount: null,
+  credits: { alerts: 100, target_code: 'DABC12' },
+};
+
+const pendingResult: CheckoutResultPayload = {
+  ...verifiedResult,
+  status: 'pending',
+  credits: null,
+};
+
+function renderSuccess() {
+  return render(<SuccessNextSteps onDone={() => undefined} />);
+}
 
 const mounted: TestController[] = [];
 
@@ -68,17 +89,49 @@ describe('checkout confirmation and final states', () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText(checkoutCopy.reference)).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Volver' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: checkoutCopy.submitting }),
+    ).toHaveAttribute('aria-busy', 'true');
 
     resolveSubmit?.();
 
     await waitFor(() =>
       expect(screen.queryByText(checkoutCopy.processingTitle)).toBeNull(),
     );
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('does not keep the blocking overlay after a non-verified POST', async () => {
+    const bff = createFakeBff({
+      submitCheckout: vi.fn(async () => pendingResult),
+      fetchCheckoutStatus: vi.fn(async () => ({
+        purchase_id: 'purchase-1',
+        status: 'verified',
+        billing: { status: 'succeeded', attempts: 1, finished_at: null },
+        stages: {
+          recharge: { status: 'pending', attempts: 1, finished_at: null },
+        },
+        credits: null,
+      })),
+    });
+    const { controller, user } = await openCheckout(
+      createTestController({ bff }),
+    );
+
+    mounted.push(controller);
+    await goToConfirmation(user);
+    await fillConfirmation(user);
+    await user.click(screen.getByRole('button', { name: 'Confirmar pago' }));
+
+    expect(
+      await screen.findByText(checkoutCopy.pendingTitle),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(checkoutCopy.processingTitle)).toBeNull();
+    expect(screen.queryByText(checkoutCopy.verifyingPaymentTitle)).toBeNull();
   });
 
   it('shows the success next steps and returns to the primary screen', async () => {
     const { controller, user } = await openCheckout();
-
     mounted.push(controller);
     const refreshCredits = vi.spyOn(controller.client, 'refreshCredits');
 
@@ -90,7 +143,9 @@ describe('checkout confirmation and final states', () => {
       await screen.findByText(checkoutCopy.successTitle),
     ).toBeInTheDocument();
     expect(screen.getByText(checkoutCopy.successInvoice)).toBeInTheDocument();
-    expect(screen.getByText(checkoutCopy.successSupport)).toBeInTheDocument();
+    expect(
+      screen.getByText(checkoutCopy.successAccreditationEmail),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(checkoutCopy.successNeverAlone),
     ).toBeInTheDocument();
@@ -181,5 +236,54 @@ describe('checkout confirmation and final states', () => {
     expect(screen.getByLabelText(checkoutCopy.reference)).toHaveValue(
       '12345678',
     );
+  });
+});
+
+describe('checkout processing overlay copy', () => {
+  it('switches to the verifying copy after the slow threshold', () => {
+    vi.useFakeTimers();
+
+    try {
+      render(<ProcessingOverlay slowAfterMs={50} />);
+
+      expect(
+        screen.getByText(checkoutCopy.processingTitle),
+      ).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(60);
+      });
+
+      expect(
+        screen.getByText(checkoutCopy.verifyingPaymentTitle),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(checkoutCopy.processingTitle)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('checkout success surface', () => {
+  it('does not offer a close or return-later action on the success surface', () => {
+    renderSuccess();
+
+    expect(
+      screen.queryByRole('button', { name: /volver|cerrar|regresar/i }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: checkoutCopy.understood }),
+    ).toBeInTheDocument();
+  });
+
+  it('focuses the success heading after the purchase is confirmed', () => {
+    renderSuccess();
+
+    const heading = screen.getByRole('heading', {
+      name: checkoutCopy.successTitle,
+    });
+
+    expect(heading).toHaveAttribute('tabindex', '-1');
+    expect(document.activeElement).toBe(heading);
   });
 });

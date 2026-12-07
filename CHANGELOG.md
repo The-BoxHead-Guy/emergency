@@ -6,6 +6,32 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
+### Changed
+
+- Checkout confirms the purchase as soon as `POST /checkout` answers
+  `201 verified`; the credit grant keeps resolving in the background without
+  blocking the success surface.
+- The blocking overlay only covers the `POST` request. After nine seconds in
+  flight it switches to “Estamos verificando tu pago…” instead of showing a
+  silent spinner.
+- The success surface now shows only the check icon, title, thank-you, static
+  next steps and the “Entendido” button; the purchase identifier, the credits
+  sub-state and the new-balance copy were removed.
+- The success surface uses the panel pattern background, a blue check badge and
+  a verified-payment heading in SCAEM red, with an icon-based three-step list,
+  a centered “¡Nunca estarás solo!” footer and a full-width button.
+- The success surface now animates in as a reward screen: the badge and heading
+  first, then the three next-step rows one after another, and finally the
+  “Entendido” button. The sequence is CSS-only, uses opacity/transform, and is
+  disabled under reduced motion.
+
+### Fixed
+
+- A credit-status read failure no longer reverts a confirmed purchase or turns
+  it back into the pending/verifying surface.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added

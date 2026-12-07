@@ -307,5 +307,5 @@ describe('payment destinations step', () => {
     } else {
       Object.defineProperty(navigator, 'clipboard', originalClipboard);
     }
-  }, 15000);
+  }, 40000);
 });

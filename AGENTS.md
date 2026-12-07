@@ -23,7 +23,8 @@ pnpm check
 ## Feature docs
 
 - Checkout wizard (steps, rails, phone normalization, destinations contract,
-  state machine, success copy, lab fixtures):
+  purchase/credits split, background credit resolution, slow-path copy,
+  accessibility contract, lab fixtures):
   [`docs/features/checkout-wizard.md`](docs/features/checkout-wizard.md).
 - Form fields (render-prop contract, bp styling, contrast deviation, hideLabel,
   placeholders): [`docs/features/form-fields.md`](docs/features/form-fields.md).

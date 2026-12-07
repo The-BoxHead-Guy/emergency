@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   CheckoutRequestPayload,
   CheckoutResultPayload,
@@ -84,11 +84,20 @@ function statusResponse(
   };
 }
 
+const controllers: Array<ReturnType<typeof createTestController>> = [];
+
+afterEach(() => {
+  for (const controller of controllers.splice(0)) {
+    controller.client.destroy();
+  }
+});
+
 async function ready(
   overrides: Parameters<typeof createTestController>[0] = {},
 ) {
   const controller = createTestController(overrides);
 
+  controllers.push(controller);
   await controller.client.fetchPacks();
 
   return controller;
@@ -156,7 +165,9 @@ describe('checkout controller', () => {
     await waitFor(() =>
       expect(client.getState().checkout.status).toBe('success'),
     );
-    expect(client.getState().credits.summaryStatus).toBe('ready');
+    await waitFor(() =>
+      expect(client.getState().credits.summaryStatus).toBe('ready'),
+    );
   });
 
   it('polls a pending purchase until the grant is confirmed', async () => {
@@ -330,7 +341,7 @@ describe('checkout controller', () => {
     expect(packs.fetchCreditPacks).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps polling when POST is verified but the status is not confirmed yet', async () => {
+  it('confirms the purchase immediately and keeps credits pending in the background', async () => {
     const bff = createFakeBff({
       submitCheckout: vi.fn(async () => Promise.resolve(verifiedResult)),
       fetchCheckoutStatus: vi.fn(async () =>
@@ -348,10 +359,14 @@ describe('checkout controller', () => {
     await client.beginCheckout('emergency-alerts-100');
     await client.submitCheckout(submission);
 
+    expect(client.getState().checkout.status).toBe('success');
+    expect(client.getState().checkout.creditsStatus).toBe('pending');
+
     await waitFor(() =>
-      expect(client.getState().checkout.status).toBe('pending'),
+      expect(client.getState().checkout.creditsStatus).toBe('retrying'),
     );
-    expect(client.getState().checkout.status).not.toBe('success');
+    expect(client.getState().checkout.status).toBe('success');
+    expect(client.getState().checkout.status).not.toBe('pending');
   });
 
   it('refreshes a pending purchase manually', async () => {
@@ -565,6 +580,300 @@ describe('checkout controller', () => {
 
     expect(client.getState().checkout.destinations).toEqual([]);
     expect(client.getState().checkout.destinationsStatus).toBe('idle');
+  });
+
+  it('never waits for the recharge to paint the purchase success', async () => {
+    const deferred = createDeferred<CheckoutStatusResponse>();
+    const bff = createFakeBff({
+      submitCheckout: vi.fn(async () => Promise.resolve(verifiedResult)),
+      fetchCheckoutStatus: vi.fn(() => deferred.promise),
+    });
+    const { client } = await ready({ bff });
+
+    await client.beginCheckout('emergency-alerts-100');
+    await client.submitCheckout(submission);
+
+    expect(client.getState().checkout.status).toBe('success');
+    expect(client.getState().checkout.creditsStatus).toBe('pending');
+    expect(client.getState().checkout.result?.purchase_id).toBe('purchase-1');
+
+    client.destroy();
+  });
+
+  it('marks credits confirmed when the recharge stage succeeds', async () => {
+    const bff = createFakeBff({
+      submitCheckout: vi.fn(async () => Promise.resolve(verifiedResult)),
+      fetchCheckoutStatus: vi.fn(async () => statusResponse()),
+    });
+    const { client } = await ready({ bff });
+
+    await client.beginCheckout('emergency-alerts-100');
+    await client.submitCheckout(submission);
+
+    await waitFor(() =>
+      expect(client.getState().checkout.creditsStatus).toBe('confirmed'),
+    );
+    expect(client.getState().checkout.status).toBe('success');
+    expect(client.getState().credits.credit?.balance).toBe(100);
+  });
+
+  it('marks credits failed on a terminal recharge failure without forcing a retry', async () => {
+    const bff = createFakeBff({
+      submitCheckout: vi.fn(async () => Promise.resolve(verifiedResult)),
+      fetchCheckoutStatus: vi.fn(async () =>
+        statusResponse({
+          status: 'failed',
+          stages: {
+            recharge: { status: 'failed', attempts: 1, finished_at: null },
+          },
+          credits: null,
+        }),
+      ),
+    });
+    const { client } = await ready({ bff });
+
+    await client.beginCheckout('emergency-alerts-100');
+    await client.submitCheckout(submission);
+
+    await waitFor(() =>
+      expect(client.getState().checkout.creditsStatus).toBe('failed'),
+    );
+    expect(client.getState().checkout.status).toBe('success');
+  });
+
+  it('keeps the purchase success when a credits poll fails', async () => {
+    const bff = createFakeBff({
+      submitCheckout: vi.fn(async () => Promise.resolve(verifiedResult)),
+      fetchCheckoutStatus: vi.fn(async () => {
+        throw new Error('malformed status');
+      }),
+    });
+    const { client } = await ready({ bff });
+
+    await client.beginCheckout('emergency-alerts-100');
+    await client.submitCheckout(submission);
+
+    await waitFor(() =>
+      expect(client.getState().checkout.creditsStatus).toBe('retrying'),
+    );
+    expect(client.getState().checkout.status).toBe('success');
+  });
+
+  it('never turns the purchase success back into the overlay or pending surface', async () => {
+    const bff = createFakeBff({
+      submitCheckout: vi.fn(async () => Promise.resolve(verifiedResult)),
+      fetchCheckoutStatus: vi.fn(async () =>
+        statusResponse({
+          status: 'verified',
+          stages: {
+            recharge: { status: 'pending', attempts: 1, finished_at: null },
+          },
+          credits: null,
+        }),
+      ),
+    });
+    const { client } = await ready({ bff });
+
+    await client.beginCheckout('emergency-alerts-100');
+    await client.submitCheckout(submission);
+
+    await waitFor(() =>
+      expect(client.getState().checkout.creditsStatus).toBe('retrying'),
+    );
+
+    const status = client.getState().checkout.status;
+
+    expect(status).toBe('success');
+    expect(status).not.toBe('submitting');
+    expect(status).not.toBe('verifying');
+    expect(status).not.toBe('pending');
+  });
+
+  it('keeps purchase success across 200 generated status sequences', async () => {
+    let state = 0x2f6e2b1;
+
+    const random = () => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+
+      return state / 0x100000000;
+    };
+
+    const payloads: unknown[] = [
+      null,
+      undefined,
+      'malformed',
+      {},
+      { stages: null, credits: null },
+      statusResponse(),
+      statusResponse({
+        stages: {
+          recharge: { status: 'pending', attempts: 1, finished_at: null },
+        },
+        credits: null,
+      }),
+      statusResponse({
+        stages: {
+          recharge: { status: 'failed', attempts: 1, finished_at: null },
+        },
+        credits: null,
+      }),
+    ];
+    const fetchCheckoutStatus = vi.fn(async () => {
+      const next = payloads[Math.floor(random() * payloads.length)];
+
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+      return next as CheckoutStatusResponse;
+    });
+    const bff = createFakeBff({
+      submitCheckout: vi.fn(async () => Promise.resolve(verifiedResult)),
+      fetchCheckoutStatus,
+    });
+    const { client } = await ready({ bff });
+
+    await client.beginCheckout('emergency-alerts-100');
+    await client.submitCheckout(submission);
+
+    expect(client.getState().checkout.status).toBe('success');
+
+    for (let index = 0; index < 200; index += 1) {
+      await client.refreshCheckoutStatus();
+
+      expect(client.getState().checkout.status).toBe('success');
+    }
+  });
+
+  it('survives 300 malformed status payloads without losing the purchase success', async () => {
+    const payloads: unknown[] = [
+      null,
+      undefined,
+      42,
+      'malformed',
+      [],
+      {},
+      { stages: 7, credits: 'nope' },
+      { stages: { recharge: 'succeeded' }, credits: [] },
+    ];
+
+    for (const payload of payloads) {
+      const bff = createFakeBff({
+        submitCheckout: vi.fn(async () => Promise.resolve(verifiedResult)),
+        fetchCheckoutStatus: vi.fn(
+          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+          async () => payload as CheckoutStatusResponse,
+        ),
+      });
+      const { client } = await ready({ bff });
+
+      await client.beginCheckout('emergency-alerts-100');
+      await client.submitCheckout(submission);
+
+      for (let index = 0; index < 38; index += 1) {
+        await expect(client.refreshCheckoutStatus()).resolves.toBeUndefined();
+        expect(client.getState().checkout.status).toBe('success');
+      }
+
+      client.destroy();
+    }
+  });
+
+  it('never downgrades a purchase confirmed while a manual refresh is in flight', async () => {
+    const deferred = createDeferred<CheckoutStatusResponse>();
+    const pendingStatus = statusResponse({
+      status: 'verified',
+      stages: {
+        recharge: { status: 'pending', attempts: 1, finished_at: null },
+      },
+      credits: null,
+    });
+    let call = 0;
+    const bff = createFakeBff({
+      submitCheckout: vi.fn(async () => Promise.resolve(pendingResult)),
+      fetchCheckoutStatus: vi.fn(async () => {
+        call += 1;
+
+        if (call <= 3) {
+          return pendingStatus;
+        }
+
+        return call === 4 ? deferred.promise : statusResponse();
+      }),
+    });
+    const { client } = await ready({ bff });
+
+    await client.beginCheckout('emergency-alerts-100');
+    await client.submitCheckout(submission);
+
+    await waitFor(() =>
+      expect(client.getState().checkout.status).toBe('pending'),
+    );
+
+    const staleRefresh = client.refreshCheckoutStatus();
+
+    await client.refreshCheckoutStatus();
+    expect(client.getState().checkout.status).toBe('success');
+
+    deferred.resolve(pendingStatus);
+    await staleRefresh;
+
+    expect(client.getState().checkout.status).toBe('success');
+  });
+
+  it('never shows success before the 201 and never reverts it over 200 sequences', async () => {
+    let state = 0x5eed1234;
+
+    const random = () => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+
+      return state / 0x100000000;
+    };
+
+    for (let index = 0; index < 200; index += 1) {
+      const verified = random() < 0.6;
+      const bff = createFakeBff({
+        submitCheckout: vi.fn(async () =>
+          verified ? verifiedResult : pendingResult,
+        ),
+        fetchCheckoutStatus: vi.fn(async () =>
+          random() < 0.5
+            ? statusResponse()
+            : statusResponse({
+                stages: {
+                  recharge: {
+                    status: 'pending',
+                    attempts: 1,
+                    finished_at: null,
+                  },
+                },
+                credits: null,
+              }),
+        ),
+      });
+      const { client } = await ready({ bff });
+
+      await client.beginCheckout('emergency-alerts-100');
+
+      const submissionPromise = client.submitCheckout(submission);
+
+      expect(client.getState().checkout.status).not.toBe('success');
+
+      await submissionPromise;
+
+      if (verified) {
+        expect(client.getState().checkout.status).toBe('success');
+      } else {
+        expect(client.getState().checkout.status).not.toBe('success');
+      }
+
+      for (let step = 0; step < 4; step += 1) {
+        await client.refreshCheckoutStatus();
+
+        if (verified) {
+          expect(client.getState().checkout.status).toBe('success');
+        }
+      }
+
+      client.destroy();
+    }
   });
 
   it('survives 300 malformed or failed checkout responses', async () => {

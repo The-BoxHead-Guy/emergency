@@ -85,6 +85,7 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
   const inFlight =
     props.checkout.status === 'submitting' ||
     props.checkout.status === 'verifying';
+  const submitting = props.checkout.status === 'submitting';
   const attemptedPack = useRef<string | null>(null);
   const previousPack = useRef<string | null>(packId);
   const loadDestinationsRef = useRef(props.onLoadPaymentDestinations);
@@ -502,6 +503,7 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
   const blocking =
     props.checkout.status === 'success' ||
     props.checkout.status === 'pending' ||
+    props.checkout.status === 'verifying' ||
     blockingError;
   const inlineFailure =
     props.checkout.status === 'error' && failureKind !== null && !blockingError
@@ -537,15 +539,10 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
       }
       footer={null}
     >
-      <div
-        ref={containerRef}
-        className={cls('emergency-checkout')}
-        aria-busy={inFlight ? 'true' : undefined}
-      >
+      <div ref={containerRef} className={cls('emergency-checkout')}>
         {blocking ? (
           <CheckoutStateView
             checkout={props.checkout}
-            credits={props.credits}
             onRefresh={() => {
               void props.onRefreshCheckout();
             }}
@@ -687,6 +684,7 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
               <button
                 type="submit"
                 className={cls('emergency-checkout__submit')}
+                aria-busy={inFlight ? 'true' : undefined}
                 disabled={inFlight || !stepValid}
               >
                 {actionLabel}
@@ -705,7 +703,7 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
           </form>
         )}
 
-        {inFlight ? <ProcessingOverlay /> : null}
+        {submitting ? <ProcessingOverlay /> : null}
       </div>
     </EmergencyScreenLayout>
   );

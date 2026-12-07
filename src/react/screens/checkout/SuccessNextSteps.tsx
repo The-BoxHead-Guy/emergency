@@ -1,28 +1,27 @@
-import type { CreditsState } from '@/core/credits';
-import type { CheckoutState } from '@/core/types';
+import { useEffect, useRef } from 'react';
 import { cls } from '@/react/classnames';
+import { Icon, type IconName } from '@/react/components/Icon';
 import { checkoutCopy } from '@/react/screens/checkout/copy';
-import { interpolate } from '@/react/screens/checkout/interpolate';
 
 export interface SuccessNextStepsProps {
-  readonly checkout: CheckoutState;
-  readonly credits: CreditsState;
   readonly onDone: () => void;
 }
 
-export function SuccessNextSteps({
-  checkout,
-  credits,
-  onDone,
-}: SuccessNextStepsProps) {
-  const alerts =
-    checkout.result?.credits?.alerts ??
-    checkout.statusDetail?.credits?.alerts ??
-    0;
-  const purchaseId =
-    checkout.result?.purchase_id ?? checkout.statusDetail?.purchase_id ?? null;
-  const balance = credits.credit?.balance;
-  const rounds = credits.credit?.rounds;
+const successSteps: ReadonlyArray<{ icon: IconName; text: string }> = [
+  { icon: 'mail-check', text: checkoutCopy.successInvoice },
+  { icon: 'credit-card-check', text: checkoutCopy.successAccreditationEmail },
+  { icon: 'headset', text: checkoutCopy.successSupportContact },
+];
+
+/**
+ * Success surface: the purchase is confirmed and the next steps are listed.
+ */
+export function SuccessNextSteps({ onDone }: SuccessNextStepsProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
 
   return (
     <div
@@ -30,54 +29,61 @@ export function SuccessNextSteps({
         'emergency-checkout__state',
         'emergency-checkout__success',
       )}
-      role="status"
-      aria-live="polite"
     >
       <span
         className={cls('emergency-checkout__success-icon')}
         aria-hidden="true"
       >
-        <svg viewBox="0 0 24 24" focusable="false">
-          <path
-            d="M20 6 9 17l-5-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Icon name="check" />
       </span>
-      <h3 className={cls('emergency-checkout__state-title')}>
-        {checkoutCopy.successTitle}
-      </h3>
-      <p>{interpolate(checkoutCopy.successText, { n: String(alerts) })}</p>
-      <p className={cls('emergency-checkout__note')}>
-        {checkoutCopy.successThanks}
-      </p>
-      {balance !== undefined && rounds !== undefined ? (
-        <p className={cls('emergency-checkout__note')}>
-          {interpolate(checkoutCopy.newBalance, {
-            balance: String(balance),
-            rounds: String(rounds),
-          })}
+      <div className={cls('emergency-checkout__success-heading')}>
+        <h3
+          ref={headingRef}
+          tabIndex={-1}
+          className={cls('emergency-checkout__state-title')}
+        >
+          {checkoutCopy.successTitle}
+        </h3>
+        <p
+          className={cls(
+            'emergency-checkout__note',
+            'emergency-checkout__success-thanks',
+          )}
+        >
+          {checkoutCopy.successThanks}
         </p>
-      ) : null}
-      {purchaseId !== null ? (
-        <p className={cls('emergency-checkout__note')}>
-          {checkoutCopy.purchaseId}: <code>{purchaseId}</code>
-        </p>
-      ) : null}
+      </div>
 
       <div className={cls('emergency-checkout__next-steps')}>
-        <h4 className={cls('emergency-checkout__next-title')}>
-          {checkoutCopy.successNextTitle}
-        </h4>
-        <ol className={cls('emergency-checkout__next-list')}>
-          <li>{checkoutCopy.successInvoice}</li>
-          <li>{checkoutCopy.successSupport}</li>
-          <li>{checkoutCopy.successNeverAlone}</li>
-        </ol>
+        <div className={cls('emergency-checkout__next-header')}>
+          <h4 className={cls('emergency-checkout__next-title')}>
+            {checkoutCopy.successNextTitle}
+          </h4>
+          <span className={cls('emergency-checkout__next-badge')}>
+            {checkoutCopy.successStepsBadge}
+          </span>
+        </div>
+        <ul className={cls('emergency-checkout__next-list')} role="list">
+          {successSteps.map((step) => (
+            <li
+              key={step.icon}
+              className={cls('emergency-checkout__next-step')}
+            >
+              <span
+                className={cls('emergency-checkout__next-icon')}
+                aria-hidden="true"
+              >
+                <Icon name={step.icon} />
+              </span>
+              <span className={cls('emergency-checkout__next-text')}>
+                {step.text}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className={cls('emergency-checkout__next-footer')}>
+          {checkoutCopy.successNeverAlone}
+        </p>
       </div>
 
       <button

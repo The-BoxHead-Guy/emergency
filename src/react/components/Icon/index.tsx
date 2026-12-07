@@ -17,6 +17,8 @@ export type IconName =
   | 'clock'
   | 'info'
   | 'inbox'
+  | 'mail-check'
+  | 'headset'
   | 'arrow-left'
   | 'chevron-down'
   | 'chevron-up'
@@ -24,6 +26,7 @@ export type IconName =
   | 'check'
   | 'emergency'
   | 'credit-card-plus'
+  | 'credit-card-check'
   | 'map-pin'
   | 'return-on-investment';
 
@@ -145,6 +148,19 @@ const paths: Readonly<Record<IconName, ReactNode>> = {
       <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
     </>
   ),
+  'mail-check': (
+    <>
+      <path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8" />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+      <path d="m16 19 2 2 4-4" />
+    </>
+  ),
+  headset: (
+    <>
+      <path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z" />
+      <path d="M21 16v2a4 4 0 0 1-4 4h-5" />
+    </>
+  ),
   'arrow-left': (
     <>
       <path d="M19 12H5" />
@@ -167,6 +183,14 @@ const paths: Readonly<Record<IconName, ReactNode>> = {
       <path d="m22 19-3-3-3 3" />
       <path d="M6 12h.01" />
       <circle cx="12" cy="12" r="2" />
+    </>
+  ),
+  'credit-card-check': (
+    <>
+      <path d="M12.5 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4" />
+      <path d="M2 10h20" />
+      <path d="M6 14h2" />
+      <path d="m16 17 2 2 4-4" />
     </>
   ),
   emergency: (

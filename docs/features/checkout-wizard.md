@@ -113,10 +113,15 @@ phone, payment date (defaults to today) and reference. `payer_is_buyer`,
 `destination_mobile_number` and `issuer_customer_id` are gone from the form,
 validation, copy and submission; the BFF defaults the payer to the buyer.
 
-On submit the existing state machine runs `submitting → verifying → success |
-pending | error`. A full-screen `ProcessingOverlay` disables back, inputs and
-step actions while `POST /checkout` and status polling are in flight. The step
-action stays pinned at the bottom of the checkout body while its content
+On submit the checkout state machine runs `submitting → success | verifying →
+pending | error`. `POST /checkout` answering `201 verified` is the authoritative
+purchase confirmation: the panel paints the success surface immediately while
+the credit grant keeps resolving in the background. Only a failed or refused
+`POST` produces `status: 'error'`. A full-screen `ProcessingOverlay` covers the `POST`
+only (`status === 'submitting'`) and disables back, inputs and step actions; if
+the `POST` is still in flight after nine seconds the copy switches from “Registrando
+tu pago…” to “Estamos verificando tu pago…” instead of showing a silent spinner.
+The step action stays pinned at the bottom of the checkout body while its content
 scrolls. API error mapping is unchanged (`validation`, `refused`, `conflict`,
 `unavailable`, `retryable`, `expired`, `status`), and every entered value
 survives a failed attempt.
@@ -146,24 +151,55 @@ that is not a Venezuelan mobile number.
 
 ## Success
 
-`SuccessNextSteps` shows the check icon, “¡Recarga exitosa!”, the granted
-alerts, the refreshed balance and the three static next steps:
-
-1. the invoice goes to the registered email;
-2. every email includes the support phone;
-3. “Nunca estarás solo.”
-
+`SuccessNextSteps` is a single confirmation surface. It shows the check icon,
+“¡Recarga exitosa!”, a short thank-you, the three static next steps (invoice
+email, support phone, “Nunca estarás solo.”) and the “Entendido” button.
 “Entendido” resets the checkout, refreshes credits and returns to the primary
-screen. Pending purchases keep the manual refresh action from
-`CheckoutStateView`.
+screen. Pending purchases whose `POST` was not verified keep the manual refresh
+surface from `CheckoutStateView`.
+
+The surface enters in beats: the check badge, title and thank-you group first,
+then the next-steps card with its three rows revealed one after another, and
+finally the “Entendido” button. The sequence is pure CSS on mount (opacity and
+transform only); it never delays rendering of the copy or changes its DOM order.
+
+The background credit grant keeps its `pending → retrying | confirmed | failed`
+state in `creditsStatus`, but the success surface does not render it. A failed
+or malformed status read moves the state to `retrying`; it never reverts the
+purchase success. A terminal `stages.recharge = failed` sets `creditsStatus:
+'failed'`.
+
+### Background retry cadence
+
+After the `201`, `startCreditsPolling` reads `GET /checkout/{id}` immediately,
+then at ~1 s, 1 s, 2 s, 2 s and 3 s, and afterwards on a capped 10 s/15 s cadence
+while the panel is open. Closing the panel stops the cadence; reopening it
+resumes the check unless the grant is already confirmed or failed. After 8–10 s
+without confirmation the state moves to `retrying`; there is no “close and come
+back later” instruction and no user action is required.
+
+### Accessibility contract
+
+- The success heading is focusable (`tabIndex={-1}`) and receives focus after
+  the `201`.
+- `aria-busy` lives on the submit action only, never on the whole checkout
+  container.
+- The processing spinner keeps its reduced-motion behavior, and the overlay card
+  keeps stable dimensions; only opacity/transform animate.
+- The success entrance is also opacity/transform only and keeps the heading
+  focusable from mount. Under `prefers-reduced-motion: reduce` the whole
+  sequence is disabled and every element renders in its final state.
 
 ## Controller and state
 
 - `loadPaymentDestinations(rail, bank?)` loads the step-3 data and ignores stale
   responses after a newer request, leaving step 3, a pack change or a reset.
 - `cancelPaymentDestinations()` bumps the request token when step 3 unmounts.
-- `CheckoutState` gains `destinations` and `destinationsStatus`.
+- `CheckoutState` gains `destinations`, `destinationsStatus` and the background
+  `creditsStatus` (`idle | pending | retrying | confirmed | failed`).
 - `CheckoutStateView` owns the success/pending/blocking-error presentation.
+- `creditsAreConfirmed()` is the credits predicate only; it never decides the
+  purchase success, which comes from the `POST` result.
 - `EmergencyClient` exposes `loadPaymentDestinations`; the panel passes it to the
   checkout screen together with a credits refresh action.
 

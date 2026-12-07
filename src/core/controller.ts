@@ -22,12 +22,18 @@ import {
   createCreditsState,
   creditHistoryPage,
   findCreditPack,
+  readCheckoutCredits,
+  resolveCheckoutCreditsPhase,
   toCheckoutBanks,
   toCheckoutDestinations,
   toCreditHistoryPage,
   toCreditSummary,
 } from '@/core/credits';
-import type { CreditPack, CreditsState } from '@/core/credits';
+import type {
+  CheckoutCreditsOutcome,
+  CreditPack,
+  CreditsState,
+} from '@/core/credits';
 import {
   createPusherRealtimeProvider,
   type RealtimeProvider,
@@ -76,6 +82,88 @@ const MAX_MESSAGES = 20;
 const RECONCILE_THROTTLE_MS = 1500;
 const DEFAULT_CHECKOUT_POLL_DELAYS_MS = [2000, 3000, 5000, 8000, 10000];
 const CHECKOUT_POLL_BUDGET_MS = 120000;
+const DEFAULT_CREDITS_POLL_DELAYS_MS = [
+  0, 1000, 1000, 2000, 2000, 3000, 10000, 15000,
+];
+const CREDITS_RETRY_AFTER_MS = 9000;
+
+interface PollTick {
+  readonly index: number;
+  readonly elapsed: number;
+  readonly isCurrent: () => boolean;
+}
+
+interface PollLoop<TPayload> {
+  start(payload: TPayload): void;
+  stop(): void;
+}
+
+/**
+ * Timer/token loop shared by the purchase and credits pollers. `poll` returns
+ * `true` to schedule the next tick and `false` to stop the loop.
+ */
+function createPollLoop<TPayload>(config: {
+  readonly delaysMs: readonly number[];
+  readonly fallbackDelayMs: number;
+  readonly poll: (payload: TPayload, tick: PollTick) => Promise<boolean>;
+}): PollLoop<TPayload> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let token = 0;
+
+  const stop = (): void => {
+    token += 1;
+
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  const run = (
+    payload: TPayload,
+    runToken: number,
+    index: number,
+    elapsed: number,
+  ): void => {
+    const delay =
+      config.delaysMs[index] ??
+      config.delaysMs[config.delaysMs.length - 1] ??
+      config.fallbackDelayMs;
+
+    timer = setTimeout(() => {
+      timer = null;
+
+      if (runToken !== token) {
+        return;
+      }
+
+      const nextElapsed = elapsed + delay;
+
+      void config
+        .poll(payload, {
+          index: index + 1,
+          elapsed: nextElapsed,
+          isCurrent: () => runToken === token,
+        })
+        .then((keepGoing) => {
+          if (keepGoing && runToken === token) {
+            run(payload, runToken, index + 1, nextElapsed);
+          }
+        })
+        .catch(() => undefined);
+    }, delay);
+  };
+
+  return {
+    stop,
+    start(payload: TPayload): void {
+      stop();
+      const runToken = token;
+
+      run(payload, runToken, 0, 0);
+    },
+  };
+}
 
 export interface EmergencyControllerDeps {
   readonly config: EmergencyConfig;
@@ -87,6 +175,10 @@ export interface EmergencyControllerDeps {
   readonly checkoutPollDelaysMs?: readonly number[];
   /** Maximum time spent polling a purchase status. */
   readonly checkoutPollBudgetMs?: number;
+  /** Delays between background credit-status polls after a confirmed purchase. */
+  readonly creditsPollDelaysMs?: readonly number[];
+  /** Time without a confirmed grant before the credits copy turns to retrying. */
+  readonly creditsRetryAfterMs?: number;
   /** Pack catalog client; the default reads the BFF. */
   readonly packs?: ReturnType<typeof createCreditPacksClient>;
   /** Optional query cache; TanStack Query is injected by the mount root. */
@@ -142,10 +234,22 @@ export function createEmergencyController(
     deps.checkoutPollDelaysMs ?? DEFAULT_CHECKOUT_POLL_DELAYS_MS;
   const checkoutPollBudgetMs =
     deps.checkoutPollBudgetMs ?? CHECKOUT_POLL_BUDGET_MS;
+  const creditsPollDelaysMs =
+    deps.creditsPollDelaysMs ?? DEFAULT_CREDITS_POLL_DELAYS_MS;
+  const creditsRetryAfterMs =
+    deps.creditsRetryAfterMs ?? CREDITS_RETRY_AFTER_MS;
 
   let sessionPromise: Promise<void> | null = null;
-  let checkoutPollTimer: ReturnType<typeof setTimeout> | null = null;
-  let checkoutPollToken = 0;
+  const checkoutPollLoop = createPollLoop<string>({
+    delaysMs: checkoutPollDelaysMs,
+    fallbackDelayMs: 10000,
+    poll: pollCheckout,
+  });
+  const creditsPollLoop = createPollLoop<string>({
+    delaysMs: creditsPollDelaysMs,
+    fallbackDelayMs: 15000,
+    poll: pollCredits,
+  });
   let destinationsToken = 0;
   let creditsRequest: Promise<void> | null = null;
   let historyRequest: Promise<void> | null = null;
@@ -1066,15 +1170,6 @@ export function createEmergencyController(
     }
   }
 
-  function stopCheckoutPolling(): void {
-    checkoutPollToken += 1;
-
-    if (checkoutPollTimer !== null) {
-      clearTimeout(checkoutPollTimer);
-      checkoutPollTimer = null;
-    }
-  }
-
   function checkoutFailureKind(code: string): CheckoutFailureKind {
     switch (code) {
       case 'checkout_validation_failed':
@@ -1245,6 +1340,7 @@ export function createEmergencyController(
     }
 
     stopCheckoutPolling();
+    stopCreditsPolling();
     destinationsToken += 1;
     patchCheckout({
       ...createCheckoutState(),
@@ -1320,23 +1416,74 @@ export function createEmergencyController(
     };
   }
 
-  function checkoutIsConfirmed(status: CheckoutStatusResponse): boolean {
-    return (
-      status.credits?.confirmed === true ||
-      status.stages.recharge?.status === 'succeeded'
-    );
+  function applyConfirmedCredits(outcome: CheckoutCreditsOutcome): void {
+    if (outcome.balance === null) {
+      return;
+    }
+
+    const current = get().credits.credit;
+
+    patchCredits({
+      credit: {
+        code: current?.code ?? '',
+        domain: current?.domain ?? 'emergency',
+        balance: outcome.balance,
+        contactsCount: current?.contactsCount ?? 0,
+        rounds: outcome.rounds ?? current?.rounds ?? 0,
+        extraAlerts: current?.extraAlerts ?? 0,
+        roundsLabel: current?.roundsLabel ?? '',
+      },
+    });
   }
 
+  function checkoutPurchaseId(
+    checkout: CheckoutState = get().checkout,
+  ): string | undefined {
+    return checkout.result?.purchase_id ?? checkout.statusDetail?.purchase_id;
+  }
+
+  async function finalizeCredits(
+    detail: CheckoutStatusResponse,
+  ): Promise<void> {
+    const outcome = readCheckoutCredits(detail);
+
+    patchCheckout({
+      statusDetail: detail,
+      creditsStatus: 'confirmed',
+    });
+    stopCreditsPolling();
+    applyConfirmedCredits(outcome);
+    await fetchCredits({ silent: true });
+
+    if (get().destroyed) {
+      return;
+    }
+
+    applyConfirmedCredits(outcome);
+  }
+
+  /** Confirms a purchase whose `POST` was not verified yet. */
   async function finalizeCheckout(
     detail: CheckoutStatusResponse | null,
   ): Promise<void> {
+    const purchaseId = detail?.purchase_id ?? null;
+
     if (detail !== null) {
-      patchCheckout({ statusDetail: detail });
+      const outcome = readCheckoutCredits(detail);
+
+      patchCheckout({ statusDetail: detail, creditsStatus: 'confirmed' });
+      applyConfirmedCredits(outcome);
     }
+
+    stopCheckoutPolling();
 
     await fetchCredits();
 
     if (get().destroyed) {
+      return;
+    }
+
+    if (purchaseId !== null && checkoutPurchaseId() !== purchaseId) {
       return;
     }
 
@@ -1347,81 +1494,146 @@ export function createEmergencyController(
     });
   }
 
-  function scheduleCheckoutPoll(
-    purchaseId: string,
-    token: number,
-    index: number,
-    elapsed: number,
-  ): void {
-    const delay =
-      checkoutPollDelaysMs[index] ??
-      checkoutPollDelaysMs[checkoutPollDelaysMs.length - 1] ??
-      10000;
-
-    checkoutPollTimer = setTimeout(() => {
-      checkoutPollTimer = null;
-
-      if (get().destroyed || token !== checkoutPollToken) {
-        return;
-      }
-
-      void pollCheckout(purchaseId, token, index + 1, elapsed + delay);
-    }, delay);
-  }
-
   async function pollCheckout(
     purchaseId: string,
-    token: number,
-    index: number,
-    elapsed: number,
-  ): Promise<void> {
-    if (get().destroyed || token !== checkoutPollToken) {
-      return;
+    tick: PollTick,
+  ): Promise<boolean> {
+    const alive = (): boolean => !get().destroyed && tick.isCurrent();
+
+    if (!alive()) {
+      return false;
     }
 
     try {
       const detail = await bff.fetchCheckoutStatus(purchaseId);
 
-      if (get().destroyed || token !== checkoutPollToken) {
-        return;
+      if (!alive() || get().checkout.status === 'success') {
+        return false;
       }
 
       patchCheckout({ statusDetail: detail });
 
-      if (checkoutIsConfirmed(detail)) {
+      if (readCheckoutCredits(detail).confirmed) {
         await finalizeCheckout(detail);
 
-        return;
+        return false;
       }
     } catch (error) {
-      if (get().destroyed || token !== checkoutPollToken) {
-        return;
+      if (!alive() || get().checkout.status === 'success') {
+        return false;
       }
 
       const normalized = toEmergencyError(error, 'network');
-      const kind = checkoutFailureKind(normalized.code);
 
-      if (kind === 'status') {
+      if (checkoutFailureKind(normalized.code) === 'status') {
         applyCheckoutError(normalized);
 
-        return;
+        return false;
       }
     }
 
-    if (elapsed >= checkoutPollBudgetMs) {
+    if (tick.elapsed >= checkoutPollBudgetMs) {
       patchCheckout({ status: 'pending', error: null });
 
-      return;
+      return false;
     }
 
-    scheduleCheckoutPoll(purchaseId, token, index, elapsed);
+    return true;
+  }
+
+  /**
+   * Reads the credit status and updates only the credits sub-state.
+   */
+  async function pollCredits(
+    purchaseId: string,
+    tick: PollTick,
+  ): Promise<boolean> {
+    const alive = (): boolean => !get().destroyed && tick.isCurrent();
+
+    if (!alive() || get().checkout.status !== 'success') {
+      return false;
+    }
+
+    const before = get().checkout.creditsStatus;
+
+    try {
+      const detail = await bff.fetchCheckoutStatus(purchaseId);
+
+      if (!alive()) {
+        return false;
+      }
+
+      patchCheckout({ statusDetail: detail });
+
+      const phase = resolveCheckoutCreditsPhase(
+        readCheckoutCredits(detail),
+        before,
+        tick.elapsed,
+        creditsRetryAfterMs,
+      );
+
+      if (phase === 'confirmed') {
+        await finalizeCredits(detail);
+
+        return false;
+      }
+
+      if (phase === 'failed') {
+        patchCheckout({ creditsStatus: 'failed' });
+
+        return false;
+      }
+
+      if (phase === 'retrying') {
+        patchCheckout({ creditsStatus: 'retrying' });
+      }
+    } catch {
+      if (!alive()) {
+        return false;
+      }
+
+      if (before !== 'confirmed' && before !== 'failed') {
+        patchCheckout({ creditsStatus: 'retrying' });
+      }
+    }
+
+    return true;
   }
 
   function startCheckoutPolling(purchaseId: string): void {
-    stopCheckoutPolling();
-    const token = checkoutPollToken;
+    checkoutPollLoop.start(purchaseId);
+  }
 
-    scheduleCheckoutPoll(purchaseId, token, 0, 0);
+  function stopCheckoutPolling(): void {
+    checkoutPollLoop.stop();
+  }
+
+  function stopCreditsPolling(): void {
+    creditsPollLoop.stop();
+  }
+
+  function startCreditsPolling(purchaseId: string): void {
+    creditsPollLoop.start(purchaseId);
+  }
+
+  function resumeCreditsPolling(): void {
+    const checkout = get().checkout;
+
+    if (
+      checkout.status !== 'success' ||
+      (checkout.creditsStatus !== 'pending' &&
+        checkout.creditsStatus !== 'retrying')
+    ) {
+      return;
+    }
+
+    const purchaseId = checkoutPurchaseId(checkout);
+
+    if (purchaseId === undefined) {
+      return;
+    }
+
+    startCreditsPolling(purchaseId);
   }
 
   async function submitCheckout(submission: CheckoutSubmission): Promise<void> {
@@ -1435,8 +1647,12 @@ export function createEmergencyController(
       return;
     }
 
+    stopCheckoutPolling();
+    stopCreditsPolling();
+
     patchCheckout({
       status: 'submitting',
+      creditsStatus: 'idle',
       packId: submission.pack,
       result: null,
       statusDetail: null,
@@ -1471,25 +1687,15 @@ export function createEmergencyController(
       patchCheckout({ result });
 
       if (result.status === 'verified') {
-        patchCheckout({ status: 'verifying' });
-
-        try {
-          const detail = await bff.fetchCheckoutStatus(result.purchase_id);
-
-          if (checkoutIsConfirmed(detail)) {
-            await finalizeCheckout(detail);
-
-            return;
-          }
-
-          patchCheckout({ statusDetail: detail });
-        } catch {
-          await finalizeCheckout(null);
-
-          return;
-        }
-
-        startCheckoutPolling(result.purchase_id);
+        stopCheckoutPolling();
+        patchCheckout({
+          status: 'success',
+          creditsStatus: 'pending',
+          error: null,
+          failureKind: null,
+        });
+        void fetchCredits({ silent: true });
+        startCreditsPolling(result.purchase_id);
 
         return;
       }
@@ -1506,22 +1712,45 @@ export function createEmergencyController(
   }
 
   async function refreshCheckoutStatus(): Promise<void> {
-    const current = get().checkout;
-    const purchaseId =
-      current.result?.purchase_id ?? current.statusDetail?.purchase_id;
+    const purchaseId = checkoutPurchaseId();
 
     if (get().destroyed || purchaseId === undefined) {
       return;
     }
 
+    const isCurrent = (): boolean => checkoutPurchaseId() === purchaseId;
+
     try {
       const detail = await bff.fetchCheckoutStatus(purchaseId);
 
-      if (get().destroyed) {
+      if (get().destroyed || !isCurrent()) {
         return;
       }
 
-      if (checkoutIsConfirmed(detail)) {
+      const live = get().checkout;
+
+      if (live.status === 'success') {
+        patchCheckout({ statusDetail: detail });
+
+        const phase = resolveCheckoutCreditsPhase(
+          readCheckoutCredits(detail),
+          live.creditsStatus,
+          Number.POSITIVE_INFINITY,
+          0,
+        );
+
+        if (phase === 'confirmed') {
+          await finalizeCredits(detail);
+        } else if (phase === 'failed') {
+          patchCheckout({ creditsStatus: 'failed' });
+        } else if (phase === 'retrying') {
+          patchCheckout({ creditsStatus: 'retrying' });
+        }
+
+        return;
+      }
+
+      if (readCheckoutCredits(detail).confirmed) {
         await finalizeCheckout(detail);
       } else {
         patchCheckout({
@@ -1531,7 +1760,15 @@ export function createEmergencyController(
         });
       }
     } catch (error) {
-      if (get().destroyed) {
+      if (get().destroyed || !isCurrent()) {
+        return;
+      }
+
+      if (get().checkout.status === 'success') {
+        if (get().checkout.creditsStatus === 'pending') {
+          patchCheckout({ creditsStatus: 'retrying' });
+        }
+
         return;
       }
 
@@ -1541,6 +1778,7 @@ export function createEmergencyController(
 
   function resetCheckout(): void {
     stopCheckoutPolling();
+    stopCreditsPolling();
     destinationsToken += 1;
     patchCheckout(createCheckoutState());
   }
@@ -1553,6 +1791,7 @@ export function createEmergencyController(
     patch({ panelOpen: true, resumeAvailable: false });
     events.emit('panel:opened', { reason });
     void fetchCredits();
+    resumeCreditsPolling();
   }
 
   function close(reason: PanelCloseReason = 'close'): void {
@@ -1566,6 +1805,7 @@ export function createEmergencyController(
       simulationConfirmation: false,
       contactPhone: null,
     });
+    stopCreditsPolling();
     events.emit('panel:closed', { reason });
   }
 
@@ -1620,6 +1860,7 @@ export function createEmergencyController(
 
     removeReconcileListeners();
     stopCheckoutPolling();
+    stopCreditsPolling();
 
     if (reconcileTimer !== null) {
       clearTimeout(reconcileTimer);

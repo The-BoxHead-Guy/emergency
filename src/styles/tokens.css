@@ -82,6 +82,9 @@
 
   /* Theme */
   --de-emergency-theme-shadow: rgba(63, 171, 243, 0.5);
+  --de-emergency-shadow-rgb: 15 23 42;
+  --de-emergency-shadow-raised: 0 2px 10px
+    rgb(var(--de-emergency-shadow-rgb) / 12%);
 
   /* Rutaweb */
   --de-emergency-rutaweb-default: #004085;
@@ -118,6 +121,7 @@
   --de-emergency-radius-small: var(--de-emergency-space-1);
   --de-emergency-control-height: 3rem;
   --de-emergency-input-height: 3rem;
+  --de-emergency-measure: 14rem;
 
   /* Typography scale (Tailwind 1:1), font-size only. */
   --de-emergency-font-size-xs: 0.75rem; /* 12px */

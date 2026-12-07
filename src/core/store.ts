@@ -16,6 +16,7 @@ export function createPricingState(): PricingState {
 export function createCheckoutState(): CheckoutState {
   return {
     status: 'idle',
+    creditsStatus: 'idle',
     packId: null,
     quote: null,
     config: null,
