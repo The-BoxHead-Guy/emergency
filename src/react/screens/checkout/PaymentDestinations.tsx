@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type {
   CheckoutDestination,
   CheckoutDestinationsStatus,
@@ -36,13 +37,61 @@ interface DetailRow {
   readonly key: string;
   readonly label: string;
   readonly value: string;
+  readonly copyValue: string;
+  readonly emphasis?: 'amount';
+}
+
+function stripCurrency(value: string): string {
+  return value.replace(/^Bs\.\s*/, '');
+}
+
+function normalizeLabel(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function methodLabel(label: string, method: CheckoutMethod): ReactNode {
+  const normalized = normalizeLabel(label);
+
+  if (method === 'mobile_payment' && /^pago\s*movil$/.test(normalized)) {
+    return (
+      <>
+        <span className={cls('emergency-checkout__method-word--primary')}>
+          Pago
+        </span>
+        <span className={cls('emergency-checkout__method-word--accent')}>
+          Móvil
+        </span>
+      </>
+    );
+  }
+
+  if (method === 'bank_transfer' && normalized === 'transferencia') {
+    return (
+      <span className={cls('emergency-checkout__method-word--primary')}>
+        Transferencia
+      </span>
+    );
+  }
+
+  return label;
 }
 
 function formatRif(value: string): string {
-  const cleaned = value.trim().toUpperCase();
-  const match = /^([VEPJGC])-?(\d{6,10})-?(\d)$/.exec(cleaned);
+  const cleaned = value.trim().toUpperCase().replace(/\s+/g, '');
+  const match = /^([VEPJGC])-?(.*)$/.exec(cleaned);
+  const letter = match?.[1];
 
-  return match === null ? cleaned : `${match[1]}-${match[2]}-${match[3]}`;
+  if (letter === undefined) {
+    return cleaned;
+  }
+
+  const digits = (match?.[2] ?? '').replace(/\D/g, '');
+
+  return digits === '' ? letter : `${letter}-${digits}`;
 }
 
 function formatPhone(value: string): string {
@@ -51,42 +100,83 @@ function formatPhone(value: string): string {
     : value.trim();
 }
 
+function digitsOnly(value: string): string {
+  return value.replace(/\D/g, '');
+}
+
+function cleanText(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+function dangerMessage(amount: string): ReactNode {
+  const marker = '{amount}';
+  const index = checkoutCopy.destinationDanger.indexOf(marker);
+
+  if (index === -1) {
+    return checkoutCopy.destinationDanger;
+  }
+
+  return (
+    <>
+      {checkoutCopy.destinationDanger.slice(0, index)}
+      <strong className={cls('emergency-checkout__danger-amount')}>
+        {amount}
+      </strong>
+      {checkoutCopy.destinationDanger.slice(index + marker.length)}
+    </>
+  );
+}
+
 function detailRows(
   destination: CheckoutDestination,
   amount: string,
   locale: string,
 ): readonly DetailRow[] {
   const amountValue = formatVesAmount(amount, locale);
+  const bankName = destination.bankName || destination.bankCode;
+  const bankValue =
+    destination.bankCode === ''
+      ? bankName
+      : `${bankName} (${destination.bankCode})`;
+  const rif = formatRif(destination.rif);
   const base: DetailRow[] = [
     {
       key: 'bank',
       label: checkoutCopy.destinationBank,
-      value: destination.bankName || destination.bankCode,
+      value: bankName,
+      copyValue: cleanText(bankValue),
     },
   ];
 
   if (destination.rail === 'mobile_payment') {
+    const phone = formatPhone(destination.details.phone);
+
     return [
       ...base,
       {
         key: 'phone',
         label: checkoutCopy.destinationPhone,
-        value: formatPhone(destination.details.phone),
+        value: phone,
+        copyValue: digitsOnly(destination.details.phone),
       },
       {
         key: 'rif',
         label: checkoutCopy.destinationRif,
-        value: formatRif(destination.rif),
+        value: rif,
+        copyValue: rif,
       },
       {
         key: 'beneficiary',
         label: checkoutCopy.beneficiary,
-        value: destination.beneficiary,
+        value: cleanText(destination.beneficiary),
+        copyValue: cleanText(destination.beneficiary),
       },
       {
         key: 'amount',
         label: checkoutCopy.destinationAmount,
         value: amountValue,
+        copyValue: stripCurrency(amountValue),
+        emphasis: 'amount',
       },
     ];
   }
@@ -96,32 +186,39 @@ function detailRows(
     {
       key: 'beneficiary',
       label: checkoutCopy.beneficiary,
-      value: destination.beneficiary,
+      value: cleanText(destination.beneficiary),
+      copyValue: cleanText(destination.beneficiary),
     },
     {
       key: 'rif',
       label: checkoutCopy.destinationRif,
-      value: formatRif(destination.rif),
+      value: rif,
+      copyValue: rif,
     },
     {
       key: 'accountType',
       label: checkoutCopy.accountType,
       value: destination.details.accountType,
+      copyValue: '',
     },
     {
       key: 'accountNumber',
       label: checkoutCopy.accountNumber,
       value: destination.details.accountNumber,
+      copyValue: digitsOnly(destination.details.accountNumber),
     },
     {
       key: 'accountEmail',
       label: checkoutCopy.accountEmail,
       value: destination.details.accountEmail,
+      copyValue: cleanText(destination.details.accountEmail),
     },
     {
       key: 'amount',
       label: checkoutCopy.destinationAmount,
       value: amountValue,
+      copyValue: stripCurrency(amountValue),
+      emphasis: 'amount',
     },
   ];
 }
@@ -184,8 +281,8 @@ export function PaymentDestinations({
 
   const copyAll = (): void => {
     const text = rows
-      .filter((row) => row.value !== '')
-      .map((row) => `${row.label}: ${row.value}`)
+      .filter((row) => row.copyValue !== '')
+      .map((row) => row.copyValue)
       .join('\n');
 
     void copyToClipboard(text).then((ok) => {
@@ -195,15 +292,14 @@ export function PaymentDestinations({
     });
   };
 
+  const visibleRows = rows.filter((row) => row.value !== '');
+  const amountValue = formatVesAmount(amount, locale);
+
   return (
     <section
       className={cls('emergency-checkout__section')}
       aria-label={checkoutCopy.destinationTitle}
     >
-      <h3 className={cls('emergency-checkout__section-title')}>
-        {checkoutCopy.destinationTitle}
-      </h3>
-
       <fieldset className={cls('emergency-checkout__methods')}>
         <legend className={cls('emergency-checkout__label')}>
           {checkoutCopy.selectedMethod}
@@ -213,23 +309,31 @@ export function PaymentDestinations({
             <input
               type="radio"
               name="checkout-rail"
-              value="bank_transfer"
-              checked={method === 'bank_transfer'}
-              disabled={disabled || unavailableRails.has('bank_transfer')}
-              onChange={() => onSelectMethod('bank_transfer')}
+              value="mobile_payment"
+              aria-label={mobileLabel}
+              className={cls('emergency-checkout__method-input')}
+              checked={method === 'mobile_payment'}
+              disabled={disabled || unavailableRails.has('mobile_payment')}
+              onChange={() => onSelectMethod('mobile_payment')}
             />
-            {transferLabel}
+            <span className={cls('emergency-checkout__method-text')}>
+              {methodLabel(mobileLabel, 'mobile_payment')}
+            </span>
           </label>
           <label className={cls('emergency-checkout__method')}>
             <input
               type="radio"
               name="checkout-rail"
-              value="mobile_payment"
-              checked={method === 'mobile_payment'}
-              disabled={disabled || unavailableRails.has('mobile_payment')}
-              onChange={() => onSelectMethod('mobile_payment')}
+              value="bank_transfer"
+              aria-label={transferLabel}
+              className={cls('emergency-checkout__method-input')}
+              checked={method === 'bank_transfer'}
+              disabled={disabled || unavailableRails.has('bank_transfer')}
+              onChange={() => onSelectMethod('bank_transfer')}
             />
-            {mobileLabel}
+            <span className={cls('emergency-checkout__method-text')}>
+              {methodLabel(transferLabel, 'bank_transfer')}
+            </span>
           </label>
         </div>
       </fieldset>
@@ -294,22 +398,29 @@ export function PaymentDestinations({
       {status === 'ready' && destination !== null ? (
         <>
           <div className={cls('emergency-checkout__destination')}>
-            {rows.map((row) =>
-              row.value === '' ? null : (
+            {visibleRows.map((row, index) => (
+              <Fragment key={row.key}>
                 <div
                   className={cls(
                     'emergency-checkout__row',
                     'emergency-checkout__row--stacked',
                   )}
-                  key={row.key}
                 >
-                  <span className={cls('emergency-checkout__row-label')}>
-                    {row.label}
-                  </span>
                   <div className={cls('emergency-checkout__row-line')}>
-                    <span className={cls('emergency-checkout__row-value')}>
-                      {row.value}
-                    </span>
+                    <div className={cls('emergency-checkout__row-content')}>
+                      <span className={cls('emergency-checkout__row-label')}>
+                        {row.label}
+                      </span>
+                      <span
+                        className={cls(
+                          'emergency-checkout__row-value',
+                          row.emphasis === 'amount' &&
+                            'emergency-checkout__row-value--amount',
+                        )}
+                      >
+                        {row.value}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       className={cls('emergency-checkout__copy')}
@@ -323,8 +434,11 @@ export function PaymentDestinations({
                     </button>
                   </div>
                 </div>
-              ),
-            )}
+                {index < visibleRows.length - 1 ? (
+                  <div className={cls('emergency-checkout__divider')} />
+                ) : null}
+              </Fragment>
+            ))}
           </div>
 
           {destination.qrUrl !== null && destination.qrUrl !== '' ? (
@@ -337,17 +451,25 @@ export function PaymentDestinations({
 
           <button
             type="button"
-            className={cls('emergency-checkout__secondary')}
+            className={cls(
+              'emergency-checkout__secondary',
+              copied === 'all' && 'emergency-checkout__secondary--success',
+            )}
             onClick={copyAll}
           >
-            {copied === 'all' ? checkoutCopy.copyAllDone : checkoutCopy.copyAll}
+            <Icon name={copied === 'all' ? 'check' : 'copy'} size={18} />
+            <span>
+              {copied === 'all'
+                ? checkoutCopy.copyAllDone
+                : checkoutCopy.copyAll}
+            </span>
           </button>
+
+          <p className={cls('emergency-checkout__danger')} role="note">
+            {dangerMessage(amountValue)}
+          </p>
         </>
       ) : null}
-
-      <p className={cls('emergency-checkout__danger')} role="note">
-        {checkoutCopy.destinationDanger}
-      </p>
     </section>
   );
 }

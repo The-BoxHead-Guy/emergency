@@ -92,16 +92,34 @@ describe('checkout validation', () => {
 
   it('accepts +58, 04 and 58 phone formats for the origin phone', () => {
     for (const phone of ['+584121231234', '04121231234', '584121231234']) {
-      expect(validateField('payerPhone', { ...valid, payerPhone: phone })).toBe(
-        undefined,
-      );
+      expect(
+        validateField('payerPhone', {
+          ...valid,
+          method: 'mobile_payment',
+          payerPhone: phone,
+        }),
+      ).toBe(undefined);
     }
   });
 
-  it('requires the origin phone', () => {
-    expect(validateField('payerPhone', { ...valid, payerPhone: '' })).toBe(
-      'Coloca el número de teléfono que tienes registrado en el banco',
-    );
+  it('requires the origin phone for mobile payment', () => {
+    expect(
+      validateField('payerPhone', {
+        ...valid,
+        method: 'mobile_payment',
+        payerPhone: '',
+      }),
+    ).toBe('Coloca el número de teléfono que tienes registrado en el banco');
+  });
+
+  it('does not require the origin phone for a bank transfer', () => {
+    expect(
+      validateField('payerPhone', {
+        ...valid,
+        method: 'bank_transfer',
+        payerPhone: '',
+      }),
+    ).toBe(undefined);
   });
 
   it('uses the billing phone guidance copy', () => {
@@ -167,5 +185,16 @@ describe('checkout validation', () => {
     expect(submission.payment.method).toBe('pago_movil');
     expect(submission.payment.payerPhone).toBe('584121234567');
     expect(submission.payment).not.toHaveProperty('payerIsBuyer');
+  });
+
+  it('submits no payer phone for a bank transfer', () => {
+    const submission = toCheckoutSubmission('emergency-alerts-100', {
+      ...valid,
+      method: 'bank_transfer',
+      payerPhone: '584121234567',
+    });
+
+    expect(submission.payment.method).toBe('transferencia');
+    expect(submission.payment.payerPhone).toBeNull();
   });
 });

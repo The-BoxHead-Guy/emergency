@@ -7,24 +7,30 @@ export type CheckoutStepId =
 
 export interface CheckoutStepDefinition {
   readonly id: CheckoutStepId;
+  /** Visible purpose of the step, shown in the progress label. */
+  readonly purpose: string;
   readonly nextLabel: string;
 }
 
 const SUMMARY: CheckoutStepDefinition = {
   id: 'summary',
+  purpose: 'Verifica tu pedido',
   nextLabel: 'Siguiente',
 };
 const BILLING: CheckoutStepDefinition = {
   id: 'billing',
+  purpose: 'Datos de Facturación',
   nextLabel: 'Siguiente',
 };
 const DESTINATION: CheckoutStepDefinition = {
   id: 'destination',
+  purpose: 'Realiza el pago',
   nextLabel: 'He realizado el pago',
 };
 const CONFIRMATION: CheckoutStepDefinition = {
   id: 'confirmation',
-  nextLabel: 'Confirmar pago',
+  purpose: 'Registra tu pago',
+  nextLabel: 'Registrar pago',
 };
 
 const STEPS_BY_ID: Record<CheckoutStepId, CheckoutStepDefinition> = {

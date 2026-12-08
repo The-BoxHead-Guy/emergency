@@ -9,10 +9,13 @@ and destination data and submits only buyer/payment data.
 
 | #   | Internal id    | Visible title        | Action label         |
 | --- | -------------- | -------------------- | -------------------- |
-| 1   | `summary`      | Resumen              | Siguiente            |
-| 2   | `billing`      | Datos de facturación | Siguiente            |
-| 3   | `destination`  | Datos para el pago   | He realizado el pago |
-| 4   | `confirmation` | Confirma tu pago     | Confirmar pago       |
+| 1   | `summary`      | Verifica tu pedido   | Siguiente            |
+| 2   | `billing`      | Datos de Facturación | Siguiente            |
+| 3   | `destination`  | Realiza el pago      | He realizado el pago |
+| 4   | `confirmation` | Registra tu pago     | Registrar pago       |
+
+The progress label reads `Paso {current}: {purpose}`: `Paso {current}` uses the
+SCAEM secondary color and the purpose uses the default text color.
 
 The active step lives in `src/react/screens/checkout/index.tsx` and resets when
 the selected pack changes or the checkout resets. The header back arrow moves
@@ -24,16 +27,23 @@ Implementation: `wizard.ts` (ids, order, labels), `CheckoutSummary.tsx`,
 
 ## Step 1 — summary
 
-`CheckoutSummary` displays the pack name and alert count, the USD price with
-“IVA incluido”, then the BFF money breakdown:
+`CheckoutSummary` centers the pack name as the card title (the old “Resumen de
+la recarga” heading is gone) and lists the product rows: `Código de Producto`
+(`displayableId`, only when present), `Unidades` (`{alerts} alertas de
+WhatsApp`) and `Cantidad` (`1 Paquete`, display-only). Then the BFF money
+breakdown:
 
+- `Precio` = `quote.net` in bolívares
+- `Descuento` always renders at `0%` (the BFF does not send a discount yet)
 - `Importe` = `quote.net`
-- `Descuento` only when `quote.discount` exists and is non-zero
-- `IVA` = `quote.tax`
-- `Total a pagar` = `quote.total`
+- `Subtotal` = `quote.net`
+- `IVA (16%)` = `quote.tax`
+- `TOTAL A PAGAR` = `quote.total`, the largest and boldest line
 - one compact `BcvRateBadge` (`Tipo de Cambio de Referencia`, `Bs. {rate}` and
   the quote time), shared with the pricing screen; see
   [`pricing-screen.md`](screens/pricing-screen.md#reference-rate-badge)
+
+Subtle dividers separate the price rows. “IVA incluido” is no longer shown.
 
 Amounts render as `Bs. 6.470,00` (the currency prefix comes first). The quote
 timestamp is formatted in Venezuela local time as
@@ -60,9 +70,9 @@ primitive is documented in [`form-fields.md`](form-fields.md).
 ## Step 3 — payment destinations
 
 The step consumes `GET /checkout/payment-destinations` from the BFF. The library
-requests only the selected rail and, optionally, a bank; it never stores
-destination accounts, reads the API origin or recomputes the amount. The amount
-shown is `quote.total`.
+prefetches while the buyer fills step 2, requests once per selected rail, and
+filters the selected bank locally; it never stores destination accounts, reads
+the API origin or recomputes the amount. The amount shown is `quote.total`.
 
 - Rails: `mobile_payment` and `bank_transfer` (English machine values). The
   visible labels are Spanish; the BFF supplies a `label` for the destination.
@@ -70,13 +80,25 @@ shown is `quote.total`.
 - Transfer layout: destination bank, beneficiary, RIF, account type, account
   number, account email and amount.
 - A bank selector appears when the rail has more than one destination bank; the
-  step re-queries with the selected `bank`.
-- Every field renders its label on one line and the value with an icon-only copy
-  action below it; the icon becomes a check after a successful copy. “Copiar
-  todos los datos” spans the full card width.
-- Copying uses the async Clipboard API from `src/core/clipboard.ts`.
+  selected bank filters the already-loaded destinations, so changing it never
+  re-queries the BFF.
+- The method selector hides the native radio decoration and marks the selected
+  rail with a success border. “Pago”/“Móvil” split the two brand colours and
+  “Transferencia” uses the dark blue.
+- Every field renders its label and value in one container, with the outlined
+  icon-only copy action vertically centered beside both lines. Labels use the
+  dark gray token, values use `base`, and the amount is bold and red. The icon
+  becomes a check after a successful copy.
+- “Copiar todos los datos” is also outlined, uses the small radius, shows an icon
+  plus text, switches to a success theme after copying, and spans the full card
+  width. Step-3 buttons share the small radius.
+- Copying uses the async Clipboard API from `src/core/clipboard.ts`. “Copiar
+  todos los datos” copies values only, one per line, with the bank code appended
+  to the bank name, digits-only phone and account numbers, the RIF normalized to
+  `{letter}-{number}`, no `Bs.` prefix on the amount, and no account-type row.
 - The QR image renders only when the destination has a `qr_url`.
-- A danger note reminds the buyer to pay exactly the displayed amount.
+- A danger note renders with the loaded data, includes the formatted quote total
+  in bold and reminds the buyer to pay the exact amount.
 - A missing rail or a failed request shows a disabled action or a retry card.
 
 BFF response shape (no `amount` field):
@@ -109,7 +131,9 @@ normalizes it in `toCheckoutDestinations` (`src/core/credits.ts`) behind the
 ## Step 4 — confirmation
 
 The buyer is always the payer, so the step collects only origin bank, origin
-phone, payment date (defaults to today) and reference. `payer_is_buyer`,
+phone, payment date (defaults to today) and reference. The origin phone is
+shown and required only for `mobile_payment`; bank transfers skip it and submit
+`payer_phone: null`. `payer_is_buyer`,
 `destination_mobile_number` and `issuer_customer_id` are gone from the form,
 validation, copy and submission; the BFF defaults the payer to the buyer.
 
@@ -121,8 +145,9 @@ the credit grant keeps resolving in the background. Only a failed or refused
 only (`status === 'submitting'`) and disables back, inputs and step actions; if
 the `POST` is still in flight after nine seconds the copy switches from “Registrando
 tu pago…” to “Estamos verificando tu pago…” instead of showing a silent spinner.
-The step action stays pinned at the bottom of the checkout body while its content
-scrolls. API error mapping is unchanged (`validation`, `refused`, `conflict`,
+The step action renders in the panel footer, so it spans the available width
+outside the checkout body padding while the content scrolls. API error mapping
+is unchanged (`validation`, `refused`, `conflict`,
 `unavailable`, `retryable`, `expired`, `status`), and every entered value
 survives a failed attempt.
 

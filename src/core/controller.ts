@@ -1271,7 +1271,7 @@ export function createEmergencyController(
     const token = destinationsToken + 1;
 
     destinationsToken = token;
-    patchCheckout({ destinationsStatus: 'loading' });
+    patchCheckout({ destinationsStatus: 'loading', destinationsRail: rail });
 
     try {
       const response = await bff.paymentDestinations({ rail, bank });

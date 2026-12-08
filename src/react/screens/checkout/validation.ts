@@ -115,7 +115,7 @@ export function initialCheckoutForm(bankCode = ''): CheckoutFormValues {
     email: '',
     phone: '',
     billingAddress: '',
-    method: 'bank_transfer',
+    method: 'mobile_payment',
     bankCode,
     bankReference: '',
     payerPhone: '',
@@ -212,6 +212,10 @@ export function validateField(
         ? undefined
         : 'La referencia debe tener entre 4 y 30 dígitos.';
     case 'payerPhone':
+      if (values.method === 'bank_transfer') {
+        return undefined;
+      }
+
       return isValidVenezuelanPhone(values.payerPhone)
         ? undefined
         : ORIGIN_PHONE_ERROR;
@@ -286,7 +290,10 @@ export function checkoutPayment(values: CheckoutFormValues): CheckoutPayment {
     method: CHECKOUT_METHOD_WIRE[values.method],
     bankCode: values.bankCode.trim(),
     bankReference: values.bankReference.trim(),
-    payerPhone: normalizedPhone(values.payerPhone),
+    payerPhone:
+      values.method === 'mobile_payment'
+        ? normalizedPhone(values.payerPhone)
+        : null,
     paidAt: values.paidAt.trim(),
   };
 }

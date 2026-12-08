@@ -1,7 +1,11 @@
 import { useId } from 'react';
 import { cls } from '@/react/classnames';
 import { FormField } from '@/react/components/FormField';
-import { checkoutCopy } from '@/react/screens/checkout/copy';
+import { SeniatMark } from '@/react/components/icons/seniat-mark';
+import {
+  checkoutCopy,
+  checkoutDocumentTypeLabels,
+} from '@/react/screens/checkout/copy';
 import {
   DOCUMENT_TYPES,
   isCheckoutDocumentType,
@@ -31,8 +35,6 @@ export function BuyerFields({
   onBlur,
 }: BuyerFieldsProps) {
   const baseId = useId();
-  const documentLabelId = `${baseId}-identity-document`;
-  const documentNumberId = `${baseId}-documentNumber`;
 
   const controlClass = (
     valid: boolean,
@@ -49,9 +51,12 @@ export function BuyerFields({
       className={cls('emergency-checkout__section')}
       aria-label={checkoutCopy.buyerTitle}
     >
-      <h3 className={cls('emergency-checkout__section-title')}>
-        {checkoutCopy.buyerTitle}
-      </h3>
+      <div className={cls('emergency-checkout__seniat')}>
+        <SeniatMark
+          className={cls('emergency-checkout__seniat-logo')}
+          title={checkoutCopy.seniatLogoAlt}
+        />
+      </div>
 
       <FormField
         id={`${baseId}-name`}
@@ -78,81 +83,61 @@ export function BuyerFields({
         )}
       </FormField>
 
-      <div
-        className={cls('emergency-checkout__field-group')}
-        role="group"
-        aria-labelledby={documentLabelId}
+      <FormField
+        id={`${baseId}-documentType`}
+        label={checkoutCopy.documentType}
+        error={errors.documentType}
+        valid={validFields.has('documentType')}
       >
-        <label
-          id={documentLabelId}
-          className={cls('emergency-checkout__label')}
-          htmlFor={documentNumberId}
-        >
-          {checkoutCopy.identityDocument}
-        </label>
-        <div className={cls('emergency-checkout__field-row')}>
-          <FormField
-            id={`${baseId}-documentType`}
-            label={checkoutCopy.documentType}
-            error={errors.documentType}
-            valid={validFields.has('documentType')}
-            hideLabel
-            className={cls('emergency-checkout__field--document-type')}
+        {({ id, labelId, describedBy, invalid, valid }) => (
+          <select
+            id={id}
+            aria-labelledby={labelId}
+            className={controlClass(valid, 'emergency-checkout__select')}
+            value={values.documentType}
+            disabled={disabled}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            onBlur={() => onBlur('documentType')}
+            onChange={(event) => {
+              if (isCheckoutDocumentType(event.target.value)) {
+                onChange('documentType', event.target.value);
+              }
+            }}
           >
-            {({ id, labelId, describedBy, invalid, valid }) => (
-              <select
-                id={id}
-                aria-labelledby={labelId}
-                className={controlClass(valid, 'emergency-checkout__select')}
-                value={values.documentType}
-                disabled={disabled}
-                aria-invalid={invalid || undefined}
-                aria-describedby={describedBy}
-                onBlur={() => onBlur('documentType')}
-                onChange={(event) => {
-                  if (isCheckoutDocumentType(event.target.value)) {
-                    onChange('documentType', event.target.value);
-                  }
-                }}
-              >
-                {DOCUMENT_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
+            {DOCUMENT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {`${type} - ${checkoutDocumentTypeLabels[type]}`}
+              </option>
+            ))}
+          </select>
+        )}
+      </FormField>
 
-          <FormField
-            id={documentNumberId}
-            label={checkoutCopy.documentNumber}
-            error={errors.documentNumber}
-            valid={validFields.has('documentNumber')}
-            hideLabel
-            placeholder={checkoutCopy.documentNumberPlaceholder}
-          >
-            {({ id, labelId, describedBy, invalid, valid, placeholder }) => (
-              <input
-                id={id}
-                aria-labelledby={labelId}
-                className={controlClass(valid)}
-                type="text"
-                inputMode="numeric"
-                placeholder={placeholder}
-                value={values.documentNumber}
-                disabled={disabled}
-                aria-invalid={invalid || undefined}
-                aria-describedby={describedBy}
-                onChange={(event) =>
-                  onChange('documentNumber', event.target.value)
-                }
-                onBlur={() => onBlur('documentNumber')}
-              />
-            )}
-          </FormField>
-        </div>
-      </div>
+      <FormField
+        id={`${baseId}-documentNumber`}
+        label={checkoutCopy.documentNumber}
+        error={errors.documentNumber}
+        valid={validFields.has('documentNumber')}
+        placeholder={checkoutCopy.documentNumberPlaceholder}
+      >
+        {({ id, labelId, describedBy, invalid, valid, placeholder }) => (
+          <input
+            id={id}
+            aria-labelledby={labelId}
+            className={controlClass(valid)}
+            type="text"
+            inputMode="numeric"
+            placeholder={placeholder}
+            value={values.documentNumber}
+            disabled={disabled}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            onChange={(event) => onChange('documentNumber', event.target.value)}
+            onBlur={() => onBlur('documentNumber')}
+          />
+        )}
+      </FormField>
 
       <FormField
         id={`${baseId}-email`}

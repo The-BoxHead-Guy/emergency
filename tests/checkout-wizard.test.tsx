@@ -24,24 +24,27 @@ describe('checkout wizard', () => {
 
     mounted.push(controller);
 
-    expect(screen.getByText('Paso 1 de 4')).toBeInTheDocument();
+    expect(screen.getByText(/^Paso 1/)).toBeInTheDocument();
+    expect(screen.getByText('Verifica tu pedido')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: checkoutCopy.summaryTitle }),
+      screen.getByRole('heading', { name: 'PAQUETE 1' }),
     ).toBeInTheDocument();
 
     await goToBilling(user);
     await user.type(screen.getByLabelText(checkoutCopy.name), 'Ana Pérez');
 
     await user.click(screen.getByRole('button', { name: 'Volver' }));
-    await screen.findByText('Paso 1 de 4');
+    await screen.findByText(/^Paso 1/);
 
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    await screen.findByText('Paso 2 de 4');
+    await screen.findByText(/^Paso 2/);
+    expect(screen.getByText('Datos de Facturación')).toBeInTheDocument();
     expect(screen.getByLabelText(checkoutCopy.name)).toHaveValue('Ana Pérez');
 
     await fillBilling(user);
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    await screen.findByText('Paso 3 de 4');
+    await screen.findByText(/^Paso 3/);
+    expect(screen.getByText('Realiza el pago')).toBeInTheDocument();
   });
 
   it('blocks the billing step until every field is valid', async () => {

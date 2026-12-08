@@ -257,6 +257,7 @@
       import { mount } from '../../src/mount.tsx';
 
       const BFF = 'http://localhost:8787/de-bff/emergency';
+      const OPEN_AFTER_RELOAD_KEY = 'de-emergency-lab:open-after-reload';
       let denyGeolocation = false;
 
       Object.defineProperty(navigator, 'geolocation', {
@@ -306,6 +307,11 @@
 
       let client = mountClient();
 
+      if (sessionStorage.getItem(OPEN_AFTER_RELOAD_KEY) === '1') {
+        sessionStorage.removeItem(OPEN_AFTER_RELOAD_KEY);
+        client.open('manual');
+      }
+
       function remountClient() {
         client.destroy();
         document.getElementById('emergency-root').innerHTML = '';
@@ -319,6 +325,8 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ scenario: name }),
         });
+        client.cancelAbortConfirmation();
+        client.cancelSimulationConfirmation();
       }
 
       async function openWithSnapshot(name) {
@@ -330,11 +338,11 @@
 
       async function openCredits(name) {
         await setScenario(name);
+        remountClient();
         await client.resume();
         await client.refreshCredits();
         await client.loadCreditHistory();
         client.dismissFeedback();
-        client.close('manual');
         client.open('manual');
       }
 
@@ -502,30 +510,30 @@
         await clickButton('Recargar');
         await waitForText('PAQUETE 1');
         await clickButton('Seleccionar');
-        await waitForText('Paso 1 de 4');
+        await waitForText('Paso 1:');
       }
 
       async function fillBilling() {
-        setFieldValue('Nombre y apellido', 'Ana Pérez');
-        setFieldValue('Número de documento', '12345678');
+        setFieldValue('Titular de la Factura', 'Ana Pérez');
+        setFieldValue('Número de Documento', '12345678');
         setFieldValue('Correo electrónico', 'ana@example.com');
-        setFieldValue('Teléfono', '04121231234');
+        setFieldValue('Nro. de Teléfono', '04121231234');
         setFieldValue('Dirección de facturación', 'Av. Principal, Caracas');
         await clickEnabledButton('Siguiente');
-        await waitForText('Paso 3 de 4');
+        await waitForText('Paso 3:');
       }
 
       async function goToDestination(scenarioName = 'default') {
         await startCheckout(scenarioName);
         await clickEnabledButton('Siguiente');
-        await waitForText('Paso 2 de 4');
+        await waitForText('Paso 2:');
         await fillBilling();
       }
 
       async function goToConfirmation(scenarioName = 'default') {
         await goToDestination(scenarioName);
         await clickEnabledButton('He realizado el pago');
-        await waitForText('Paso 4 de 4');
+        await waitForText('Paso 4:');
       }
 
       async function fillConfirmation() {
@@ -540,12 +548,15 @@
         }, 'Origin banks not ready');
         setFieldValue('Banco de origen', '0105');
         setFieldValue('Referencia', '12345678');
-        setFieldValue('Teléfono de origen', '04121231234');
+
+        if (fieldByLabel('Teléfono de origen')) {
+          setFieldValue('Teléfono de origen', '04121231234');
+        }
       }
 
       async function submitPayment() {
         await fillConfirmation();
-        await clickEnabledButton('Confirmar pago');
+        await clickEnabledButton('Registrar pago');
       }
 
       async function waitForCheckoutStatus(status) {
@@ -558,6 +569,7 @@
       const actions = {
         idle: async () => {
           await setScenario('default');
+          denyGeolocation = false;
           await client.resume();
           client.dismissFeedback();
           client.close('manual');
@@ -575,12 +587,14 @@
         read: () => openWithSnapshot('active-delivered-read'),
         simulation: async () => {
           await setScenario('simulacrum-success');
+          denyGeolocation = false;
           await client.resume();
           client.open('manual');
           await client.simulate();
         },
         'simulation-error': async () => {
           await setScenario('simulacrum-error');
+          denyGeolocation = false;
           await client.resume();
           client.open('manual');
           await client.simulate();
@@ -595,6 +609,7 @@
         },
         'simulation-pending': async () => {
           await setScenario('slow');
+          denyGeolocation = false;
           await client.resume();
           client.dismissFeedback();
           client.open('manual');
@@ -629,6 +644,7 @@
         },
         'session-error': async () => {
           await setScenario('session-error');
+          sessionStorage.setItem(OPEN_AFTER_RELOAD_KEY, '1');
           location.reload();
         },
         resume: async () => {
@@ -666,7 +682,7 @@
         'checkout-step-2': async () => {
           await startCheckout();
           await clickEnabledButton('Siguiente');
-          await waitForText('Paso 2 de 4');
+          await waitForText('Paso 2:');
         },
         'checkout-step-3-transfer': async () => {
           await goToDestination();
@@ -708,7 +724,7 @@
         'checkout-success': async () => {
           await goToConfirmation();
           await submitPayment();
-          await waitForText('¡Recarga exitosa!');
+          await waitForText('Su pago ha sido verificado');
         },
         'checkout-refused': async () => {
           await goToConfirmation('checkout-refused');

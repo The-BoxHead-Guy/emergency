@@ -1,6 +1,6 @@
 {
   "name": "@dataemergencia/emergency",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Framework-agnostic emergency client for DataEmergencia, with a mountable React panel and an IIFE build.",
   "license": "MIT",
   "type": "module",

@@ -1,9 +1,10 @@
+import { useId } from 'react';
 import type { CreditPack, CreditPackQuote } from '@/core/credits';
 import { BcvRateBadge } from '@/react/components/BcvRateBadge';
 import { cls } from '@/react/classnames';
 import { checkoutCopy } from '@/react/screens/checkout/copy';
+import { interpolate } from '@/react/screens/checkout/interpolate';
 import {
-  formatPriceLabel,
   formatQuotedAt,
   formatRateLabel,
   formatVesAmount,
@@ -15,64 +16,113 @@ export interface CheckoutSummaryProps {
   readonly locale: string;
 }
 
-function hasDiscount(value: string | null | undefined): value is string {
-  if (value === null || value === undefined) {
-    return false;
-  }
-
-  const trimmed = value.trim();
-
-  return trimmed !== '' && Number(trimmed) !== 0;
-}
-
 export function CheckoutSummary({ pack, quote, locale }: CheckoutSummaryProps) {
+  const titleId = useId();
+
   return (
     <section
       className={cls('emergency-checkout__summary')}
-      aria-label={checkoutCopy.summaryTitle}
+      aria-labelledby={pack === null ? undefined : titleId}
+      aria-label={pack === null ? checkoutCopy.title : undefined}
     >
-      <h3 className={cls('emergency-checkout__section-title')}>
-        {checkoutCopy.summaryTitle}
-      </h3>
-      {pack !== null ? (
-        <p className={cls('emergency-checkout__pack')}>
-          {pack.name} · {pack.alerts} alertas
-        </p>
-      ) : null}
+      {pack === null ? null : (
+        <>
+          <h3 id={titleId} className={cls('emergency-checkout__pack-title')}>
+            {pack.name}
+          </h3>
+          <div className={cls('emergency-checkout__product')}>
+            {pack.displayableId.trim() === '' ? null : (
+              <div
+                className={cls(
+                  'emergency-checkout__row',
+                  'emergency-checkout__row--meta',
+                )}
+              >
+                <span>{checkoutCopy.productCode}</span>
+                <span>{pack.displayableId}</span>
+              </div>
+            )}
+            <div
+              className={cls(
+                'emergency-checkout__row',
+                'emergency-checkout__row--meta',
+              )}
+            >
+              <span>{checkoutCopy.units}</span>
+              <span>
+                {interpolate(checkoutCopy.unitsValue, {
+                  alerts: String(pack.alerts),
+                })}
+              </span>
+            </div>
+            <div
+              className={cls(
+                'emergency-checkout__row',
+                'emergency-checkout__row--meta',
+              )}
+            >
+              <span>{checkoutCopy.quantity}</span>
+              <span>
+                {interpolate(checkoutCopy.quantityValue, { count: '1' })}
+              </span>
+            </div>
+          </div>
+        </>
+      )}
       {quote !== null ? (
         <>
           <div className={cls('emergency-checkout__row')}>
             <span>{checkoutCopy.price}</span>
-            <span>{formatPriceLabel(quote.priceUsd)}</span>
-          </div>
-          {quote.catalogTaxIncluded ? (
-            <p className={cls('emergency-checkout__note')}>
-              {checkoutCopy.taxIncluded}
-            </p>
-          ) : null}
-          <div className={cls('emergency-checkout__divider')} />
-          <div className={cls('emergency-checkout__row')}>
-            <span>{checkoutCopy.amount}</span>
             <span>{formatVesAmount(quote.net, locale)}</span>
           </div>
-          {hasDiscount(quote.discount) ? (
-            <div className={cls('emergency-checkout__row')}>
-              <span>{checkoutCopy.discount}</span>
-              <span>
-                {formatVesAmount(
-                  String(-Math.abs(Number(quote.discount))),
-                  locale,
-                )}
-              </span>
-            </div>
-          ) : null}
+          <div className={cls('emergency-checkout__divider')} />
+          <div
+            className={cls(
+              'emergency-checkout__row',
+              'emergency-checkout__row--discount',
+            )}
+          >
+            <span>{checkoutCopy.discount}</span>
+            <span>{checkoutCopy.discountEmpty}</span>
+          </div>
+          <div className={cls('emergency-checkout__divider')} />
           <div className={cls('emergency-checkout__row')}>
+            <span>{checkoutCopy.importe}</span>
+            <span>{formatVesAmount(quote.net, locale)}</span>
+          </div>
+          <div
+            className={cls(
+              'emergency-checkout__divider',
+              'emergency-checkout__divider--section',
+            )}
+          />
+          <div
+            className={cls(
+              'emergency-checkout__row',
+              'emergency-checkout__row--muted',
+            )}
+          >
+            <span>{checkoutCopy.subtotal}</span>
+            <span>{formatVesAmount(quote.net, locale)}</span>
+          </div>
+          <div
+            className={cls(
+              'emergency-checkout__row',
+              'emergency-checkout__row--muted',
+            )}
+          >
             <span>{checkoutCopy.tax}</span>
             <span>{formatVesAmount(quote.tax, locale)}</span>
           </div>
-          <div className={cls('emergency-checkout__row')}>
+          <div className={cls('emergency-checkout__divider')} />
+          <div
+            className={cls(
+              'emergency-checkout__row',
+              'emergency-checkout__row--total',
+            )}
+          >
             <span>{checkoutCopy.total}</span>
-            <strong>{formatVesAmount(quote.total, locale)}</strong>
+            <span>{formatVesAmount(quote.total, locale)}</span>
           </div>
           <BcvRateBadge
             label={checkoutCopy.referenceRate}

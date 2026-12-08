@@ -6,6 +6,70 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
+### Added
+
+- Checkout step 1 lists the selected pack's `Código de Producto` (when
+  present), `Unidades` and `Cantidad`.
+- The checkout billing step centers the inline SENIAT mark above the form as the
+  fiscal authority cue, with a 0.75rem block margin.
+
+### Changed
+
+- Checkout step 3 now defaults to `Pago móvil` (`mobile_payment`) and lists it
+  before bank transfer in the method selector.
+- The checkout step action now renders in the panel footer, so the button uses
+  the footer width instead of being shrunk by the checkout body padding. The
+  redundant note below the submit button is gone.
+- Checkout step 4 asks for the origin phone only for `Pago móvil`; bank
+  transfers skip it and submit `payer_phone: null`.
+- Checkout buyer fields now read `Titular de la Factura` and
+  `Nro. de Teléfono`. The identity document splits into two labeled fields:
+  `Tipo de Documento` (options rendered as `V - Venezolano`) and
+  `Número de Documento`.
+- Checkout cards drop their inner padding, the billing section loses its
+  redundant `Datos de facturación` heading and uses the `3.5` spacing gap, and
+  checkout form controls use a thinner `1px` SCAEM tertiary outline while
+  keeping the valid, invalid and disabled states. Focus-visible now removes the
+  outline and switches the border to the primary color.
+- Checkout step labels now read `Paso {current}: {purpose}`, with the step
+  number in SCAEM secondary and the purpose in the default text color.
+- Checkout step 1 centers the pack name as its title (the “Resumen de la
+  recarga” heading is gone), drops “IVA incluido”, always shows `Descuento` at
+  `0%`, adds `Subtotal`, and promotes `TOTAL A PAGAR` to the largest, boldest
+  line with subtle dividers between price rows.
+- Checkout step 1 drops the card padding and uses a 0.75rem gap, the pack title
+  takes a 1.5rem block margin, the product rows use the `sm` size with a 1rem
+  block-end margin, and the compact BCV mark grows to 4rem with a 1rem gap
+  before its text.
+- Checkout step 3 replaces the native radio decoration with selectable cards
+  that use a success border when selected, splits `PagoMóvil` into its two brand
+  colours, and shows `Transferencia` in dark blue.
+- Checkout step 3 destination rows group each label and value in one container
+  so the outlined copy action centers on both lines. Labels use the dark gray
+  token, values use `base`, and the amount is bold and red.
+- Checkout step 3 copy buttons are outlined; “Copiar todos los datos” shows an
+  icon plus label, switches to the success theme after copying, and step-3
+  buttons share the small radius.
+
+### Fixed
+
+- Checkout step 3 prefetches destinations during billing and loads each rail
+  once, so entering the step no longer flashes the loading state.
+- Checkout step 3 selects destination banks client-side instead of re-querying
+  the BFF when the bank changes.
+- Checkout step 3 renders the danger note only with the loaded destinations, adds
+  its danger border, and includes the exact amount in the copy.
+- “Copiar todos los datos” now copies sanitized values only: bank code appended,
+  digits-only phone and account number, RIF normalized to `{letter}-{number}`,
+  no `Bs.` prefix, and no account-type row.
+- The checkout danger note renders its amount with the same bold weight as the
+  red `Monto a pagar` value.
+- The vanilla lab checkout fixtures wait for the new `Paso {current}:` progress
+  labels and fill the updated buyer field labels, so steps 2 to 4 no longer stop
+  at the step transition.
+
 ## [1.2.0] - 2026-12-07
 
 ### Changed

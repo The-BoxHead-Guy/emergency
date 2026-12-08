@@ -5,6 +5,8 @@ import { checkoutCopy } from '@/react/screens/checkout/copy';
 import { PaymentDestinations } from '@/react/screens/checkout/PaymentDestinations';
 import { createFakeBff, createTestController } from '@/test/fakes';
 import {
+  fillBilling,
+  goToBilling,
   goToDestination,
   openCheckout,
   type TestController,
@@ -89,15 +91,42 @@ describe('payment destinations step', () => {
     const { controller, user } = await openCheckout();
 
     mounted.push(controller);
-    await goToDestination(user);
+    await goToDestination(user, 'bank_transfer');
 
     await screen.findByText('01050123456789012345');
-    expect(screen.getByText(/6\.470,00/)).toBeInTheDocument();
+    expect(screen.getAllByText('Bs. 6.470,00')).toHaveLength(2);
     expect(screen.getByText(checkoutCopy.beneficiary)).toBeInTheDocument();
-    expect(screen.getByText('J-12345678-9')).toBeInTheDocument();
-    expect(
-      screen.getByText(checkoutCopy.destinationDanger),
-    ).toBeInTheDocument();
+    expect(screen.getByText('J-123456789')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Transfiere exactamente Bs. 6.470,00 — es un monto entero, sin decimales.',
+    );
+  });
+
+  it('copies sanitized transfer values without the account type', async () => {
+    const { controller, user } = await openCheckout();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+
+    mounted.push(controller);
+    await goToDestination(user, 'bank_transfer');
+    await screen.findByText('01050123456789012345');
+
+    await user.click(
+      screen.getByRole('button', { name: checkoutCopy.copyAll }),
+    );
+
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        'Banco Mercantil (0105)\n' +
+          'DataEmergencia C.A.\n' +
+          'J-123456789\n' +
+          '01050123456789012345\n' +
+          'pagos@dataemergencia.com\n' +
+          '6.470,00',
+      ),
+    );
+    expect(writeText).not.toHaveBeenCalledWith(
+      expect.stringContaining('corriente'),
+    );
   });
 
   it('switches rails and copies the displayed field values', async () => {
@@ -105,7 +134,7 @@ describe('payment destinations step', () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText');
 
     mounted.push(controller);
-    await goToDestination(user);
+    await goToDestination(user, 'bank_transfer');
     await screen.findByText('01050123456789012345');
 
     await user.click(
@@ -127,9 +156,47 @@ describe('payment destinations step', () => {
 
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
-        expect.stringContaining('0414 1234567'),
+        'Banco Mercantil (0105)\n' +
+          '04141234567\n' +
+          'J-123456789\n' +
+          'DataEmergencia C.A.\n' +
+          '6.470,00',
       ),
     );
+
+    expect(
+      await screen.findByRole('button', { name: checkoutCopy.copyAllDone }),
+    ).toBeInTheDocument();
+  });
+
+  it('prefetches destinations in billing and loads each rail once', async () => {
+    const controller = multiBankController();
+
+    const { user } = await openCheckout(controller);
+
+    mounted.push(controller);
+    await goToBilling(user);
+
+    await waitFor(() =>
+      expect(controller.bff.paymentDestinations).toHaveBeenCalledTimes(1),
+    );
+    expect(controller.bff.paymentDestinations).toHaveBeenCalledWith({
+      rail: 'mobile_payment',
+      bank: undefined,
+    });
+
+    await fillBilling(user);
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await screen.findByText(/^Paso 3/);
+
+    expect(controller.bff.paymentDestinations).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole('radio', { name: checkoutCopy.transfer }),
+    );
+    await screen.findByText('01050123456789012345');
+
+    expect(controller.bff.paymentDestinations).toHaveBeenCalledTimes(2);
   });
 
   it('offers a destination bank selector when several banks exist', async () => {
@@ -145,9 +212,14 @@ describe('payment destinations step', () => {
 
     expect(select).toHaveValue('0105');
     expect(screen.getByRole('option', { name: 'Banesco' })).toBeInTheDocument();
+    const callsBefore = controller.bff.paymentDestinations.mock.calls.length;
 
     await user.selectOptions(select, '0134');
     await screen.findByText('0424 1234567');
+
+    expect(controller.bff.paymentDestinations).toHaveBeenCalledTimes(
+      callsBefore,
+    );
   });
 
   it('disables the step when the rail has no destination', async () => {
@@ -168,10 +240,10 @@ describe('payment destinations step', () => {
       screen.getByRole('button', { name: 'He realizado el pago' }),
     ).toBeDisabled();
     expect(
-      screen.getByRole('radio', { name: checkoutCopy.transfer }),
+      screen.getByRole('radio', { name: checkoutCopy.mobilePayment }),
     ).toBeDisabled();
     expect(bff.paymentDestinations).toHaveBeenCalledWith(
-      expect.objectContaining({ rail: 'bank_transfer' }),
+      expect.objectContaining({ rail: 'mobile_payment' }),
     );
   });
 
@@ -208,6 +280,92 @@ describe('payment destinations step', () => {
     );
 
     expect(screen.getByRole('radio', { name: 'Pago móvil BFF' })).toBeChecked();
+  });
+
+  it('hides the danger note until destinations are ready', () => {
+    const view = render(
+      <PaymentDestinations
+        method="bank_transfer"
+        destinations={[
+          {
+            id: 1,
+            rail: 'bank_transfer',
+            label: 'Transferencia',
+            bankCode: '0105',
+            bankName: 'Mercantil',
+            beneficiary: 'DataEmergencia C.A.',
+            rif: 'J-12345678-9',
+            details: {
+              accountType: 'corriente',
+              accountNumber: '01050123456789012345',
+              accountEmail: 'pagos@dataemergencia.com',
+            },
+            qrUrl: null,
+            isActive: true,
+            updatedAt: null,
+          },
+        ]}
+        status="loading"
+        unavailableRails={new Set()}
+        bankOptions={[]}
+        selectedBank=""
+        amount="6470.00"
+        locale="es"
+        disabled={false}
+        onSelectMethod={vi.fn()}
+        onSelectBank={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByText(/Transfiere exactamente/),
+    ).not.toBeInTheDocument();
+
+    view.rerender(
+      <PaymentDestinations
+        method="bank_transfer"
+        destinations={[
+          {
+            id: 1,
+            rail: 'bank_transfer',
+            label: 'Transferencia',
+            bankCode: '0105',
+            bankName: 'Mercantil',
+            beneficiary: 'DataEmergencia C.A.',
+            rif: 'J-12345678-9',
+            details: {
+              accountType: 'corriente',
+              accountNumber: '01050123456789012345',
+              accountEmail: 'pagos@dataemergencia.com',
+            },
+            qrUrl: null,
+            isActive: true,
+            updatedAt: null,
+          },
+        ]}
+        status="ready"
+        unavailableRails={new Set()}
+        bankOptions={[]}
+        selectedBank=""
+        amount="6470.00"
+        locale="es"
+        disabled={false}
+        onSelectMethod={vi.fn()}
+        onSelectBank={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Transfiere exactamente Bs. 6.470,00 — es un monto entero, sin decimales.',
+    );
+    expect(screen.getByText('Bs. 6.470,00', { selector: 'span' })).toHaveClass(
+      /emergency-checkout__row-value--amount/,
+    );
+    expect(screen.getByText('Pago')).toBeInTheDocument();
+    expect(screen.getByText('Móvil')).toBeInTheDocument();
+    expect(screen.getByText('Transferencia')).toBeInTheDocument();
   });
 
   // Allow more time for 150 full renders.

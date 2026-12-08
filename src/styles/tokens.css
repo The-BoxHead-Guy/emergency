@@ -119,8 +119,8 @@
   --de-emergency-radius-pill: 999px;
   --de-emergency-radius: var(--de-emergency-space-2);
   --de-emergency-radius-small: var(--de-emergency-space-1);
-  --de-emergency-control-height: 3rem;
-  --de-emergency-input-height: 3rem;
+  --de-emergency-control-height: 3.5rem;
+  --de-emergency-input-height: 3.5rem;
   --de-emergency-measure: 14rem;
 
   /* Typography scale (Tailwind 1:1), font-size only. */

@@ -757,8 +757,8 @@ describe('control and input heights', () => {
   });
 
   it('defines the control and input height tokens', () => {
-    expect(tokens.get(CONTROL_HEIGHT_TOKEN)).toBe('3rem');
-    expect(tokens.get(INPUT_HEIGHT_TOKEN)).toBe('3rem');
+    expect(tokens.get(CONTROL_HEIGHT_TOKEN)).toBe('3.5rem');
+    expect(tokens.get(INPUT_HEIGHT_TOKEN)).toBe('3.5rem');
   });
 
   it('gives every control a min-height of at least the control token', () => {

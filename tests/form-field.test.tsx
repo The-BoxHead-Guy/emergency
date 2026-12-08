@@ -315,7 +315,7 @@ describe('field properties across the emergency screens', () => {
 
     await fillBilling(user);
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    await screen.findByText('Paso 3 de 4');
+    await screen.findByText(/^Paso 3/);
     expectLabelledAndPlaceheld();
 
     await waitFor(() =>
@@ -326,7 +326,7 @@ describe('field properties across the emergency screens', () => {
     await user.click(
       screen.getByRole('button', { name: 'He realizado el pago' }),
     );
-    await screen.findByText('Paso 4 de 4');
+    await screen.findByText(/^Paso 4/);
     expect(expectLabelledAndPlaceheld()).toBeGreaterThan(0);
   });
 });

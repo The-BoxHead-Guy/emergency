@@ -1,28 +1,38 @@
-import type { CheckoutFailureKind, EmergencyErrorCode } from '@/core/types';
+import type {
+  CheckoutDocumentType,
+  CheckoutFailureKind,
+  EmergencyErrorCode,
+} from '@/core/types';
 
 export const checkoutCopy = {
   title: 'Recargar alertas',
-  summaryTitle: 'Resumen de la recarga',
   price: 'Precio',
-  taxIncluded: 'IVA incluido',
-  amount: 'Importe',
-  tax: 'IVA',
+  importe: 'Importe',
+  subtotal: 'Subtotal',
+  tax: 'IVA (16%)',
   discount: 'Descuento',
+  discountEmpty: '0%',
   total: 'Total a pagar',
+  productCode: 'Código de Producto',
+  units: 'Unidades',
+  unitsValue: '{alerts} alertas de WhatsApp',
+  quantity: 'Cantidad',
+  quantityValue: '{count} Paquete',
   referenceRate: 'Tipo de Cambio de Referencia',
   loading: 'Preparando la recarga…',
-  stepProgress: 'Paso {current} de {total}',
+  stepProgress: 'Paso {current}',
   back: 'Atrás',
   buyerTitle: 'Datos de facturación',
-  name: 'Nombre y apellido',
+  name: 'Titular de la Factura',
   namePlaceholder: 'Ej. Ana Pérez',
-  identityDocument: 'Documento de Identidad',
-  documentType: 'Tipo de documento',
-  documentNumber: 'Número de documento',
+  seniatLogoAlt:
+    'Servicio Nacional Integrado de Administración Aduanera y Tributaria (SENIAT)',
+  documentType: 'Tipo de Documento',
+  documentNumber: 'Número de Documento',
   documentNumberPlaceholder: 'Ej. 12345678',
   email: 'Correo electrónico',
   emailPlaceholder: 'Ej. ana@example.com',
-  phone: 'Teléfono',
+  phone: 'Nro. de Teléfono',
   phonePlaceholder: 'Ej. 0412 1234567',
   billingAddress: 'Dirección de facturación',
   billingAddressPlaceholder: 'Ej. Av. Principal, Caracas',
@@ -38,9 +48,8 @@ export const checkoutCopy = {
   payerPhone: 'Teléfono de origen',
   payerPhonePlaceholder: 'Ej. 0412 1234567',
   paidAt: 'Fecha del pago',
-  submit: 'Confirmar pago',
+  submit: 'Registrar pago',
   submitting: 'Enviando…',
-  submitNote: 'Solo reporta un pago que ya realizaste.',
   banksError: 'No pudimos cargar los bancos. Vuelve a intentarlo.',
   banksLoading: 'Cargando bancos…',
   required: 'Este campo es obligatorio.',
@@ -54,7 +63,7 @@ export const checkoutCopy = {
   accountEmail: 'Correo de la cuenta',
   destinationAmount: 'Monto a pagar',
   destinationDanger:
-    'Paga exactamente el monto mostrado. Un monto distinto retrasa la acreditación.',
+    'Transfiere exactamente {amount} — es un monto entero, sin decimales.',
   destinationLoading: 'Cargando datos para el pago…',
   destinationError: 'No pudimos cargar los datos para el pago.',
   destinationRetry: 'Reintentar',
@@ -112,6 +121,16 @@ export const checkoutCopy = {
   statusErrorTitle: 'No pudimos consultar el estado',
   statusErrorText: 'Reintenta o contacta a soporte con tu identificador.',
 } as const;
+
+export const checkoutDocumentTypeLabels: Record<CheckoutDocumentType, string> =
+  {
+    V: 'Venezolano',
+    E: 'Extranjero',
+    J: 'Jurídico',
+    G: 'Gubernamental',
+    P: 'Pasaporte',
+    C: 'Consejo Comunal',
+  };
 
 export interface CheckoutFailureCopy {
   readonly title: string;

@@ -54,10 +54,6 @@ export function PaymentFields({
       className={cls('emergency-checkout__section')}
       aria-label={checkoutCopy.paymentTitle}
     >
-      <h3 className={cls('emergency-checkout__section-title')}>
-        {checkoutCopy.paymentTitle}
-      </h3>
-
       <p className={cls('emergency-checkout__note')}>
         {checkoutCopy.selectedMethod}: {methodLabel}
       </p>
@@ -127,7 +123,7 @@ export function PaymentFields({
         )}
       </FormField>
 
-      <div className={cls('emergency-checkout__field-row')}>
+      {values.method === 'mobile_payment' ? (
         <FormField
           id={`${baseId}-payerPhone`}
           label={checkoutCopy.payerPhone}
@@ -152,29 +148,29 @@ export function PaymentFields({
             />
           )}
         </FormField>
+      ) : null}
 
-        <FormField
-          id={`${baseId}-paidAt`}
-          label={checkoutCopy.paidAt}
-          error={errors.paidAt}
-          valid={validFields.has('paidAt')}
-        >
-          {({ id, labelId, describedBy, invalid, valid }) => (
-            <input
-              id={id}
-              aria-labelledby={labelId}
-              className={controlClass(valid)}
-              type="date"
-              value={values.paidAt}
-              disabled={disabled}
-              aria-invalid={invalid || undefined}
-              aria-describedby={describedBy}
-              onChange={(event) => onChange('paidAt', event.target.value)}
-              onBlur={() => onBlur('paidAt')}
-            />
-          )}
-        </FormField>
-      </div>
+      <FormField
+        id={`${baseId}-paidAt`}
+        label={checkoutCopy.paidAt}
+        error={errors.paidAt}
+        valid={validFields.has('paidAt')}
+      >
+        {({ id, labelId, describedBy, invalid, valid }) => (
+          <input
+            id={id}
+            aria-labelledby={labelId}
+            className={controlClass(valid)}
+            type="date"
+            value={values.paidAt}
+            disabled={disabled}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            onChange={(event) => onChange('paidAt', event.target.value)}
+            onBlur={() => onBlur('paidAt')}
+          />
+        )}
+      </FormField>
     </section>
   );
 }

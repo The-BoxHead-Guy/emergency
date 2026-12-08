@@ -38,7 +38,7 @@ export async function openCheckout(
   }
 
   await user.click(select);
-  await screen.findByText('Paso 1 de 4');
+  await screen.findByText(/^Paso 1/);
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled(),
   );
@@ -66,22 +66,35 @@ export async function goToBilling(
   user: ReturnType<typeof userEvent.setup>,
 ): Promise<void> {
   await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-  await screen.findByText('Paso 2 de 4');
+  await screen.findByText(/^Paso 2/);
 }
 
 export async function goToDestination(
   user: ReturnType<typeof userEvent.setup>,
+  rail: 'mobile_payment' | 'bank_transfer' = 'mobile_payment',
 ): Promise<void> {
   await goToBilling(user);
   await fillBilling(user);
   await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-  await screen.findByText('Paso 3 de 4');
+  await screen.findByText(/^Paso 3/);
+
+  if (rail !== 'mobile_payment') {
+    await user.click(
+      screen.getByRole('radio', { name: checkoutCopy.transfer }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('radio', { name: checkoutCopy.transfer }),
+      ).toBeChecked(),
+    );
+  }
 }
 
 export async function goToConfirmation(
   user: ReturnType<typeof userEvent.setup>,
+  rail: 'mobile_payment' | 'bank_transfer' = 'mobile_payment',
 ): Promise<void> {
-  await goToDestination(user);
+  await goToDestination(user, rail);
   await waitFor(() =>
     expect(
       screen.getByRole('button', { name: 'He realizado el pago' }),
@@ -90,7 +103,7 @@ export async function goToConfirmation(
   await user.click(
     screen.getByRole('button', { name: 'He realizado el pago' }),
   );
-  await screen.findByText('Paso 4 de 4');
+  await screen.findByText(/^Paso 4/);
 }
 
 export async function fillConfirmation(
@@ -98,10 +111,12 @@ export async function fillConfirmation(
 ): Promise<void> {
   await user.selectOptions(screen.getByLabelText(checkoutCopy.bank), '0105');
   await user.type(screen.getByLabelText(checkoutCopy.reference), '12345678');
-  await user.type(
-    screen.getByLabelText(checkoutCopy.payerPhone),
-    '584121234567',
-  );
+
+  const payerPhone = screen.queryByLabelText(checkoutCopy.payerPhone);
+
+  if (payerPhone !== null) {
+    await user.type(payerPhone, '584121234567');
+  }
 }
 
 export function panelDialog(): HTMLElement {

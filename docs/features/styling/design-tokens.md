@@ -78,16 +78,16 @@ language across screens, including the checkout flow.
 
 ### Control heights
 
-| Token                           | Value  | Use                                                               |
-| :------------------------------ | :----- | :---------------------------------------------------------------- |
-| `--de-emergency-control-height` | `3rem` | interactive buttons and button-like controls in the contract list |
-| `--de-emergency-input-height`   | `3rem` | text inputs and selects styled as inputs                          |
+| Token                           | Value    | Use                                                               |
+| :------------------------------ | :------- | :---------------------------------------------------------------- |
+| `--de-emergency-control-height` | `3.5rem` | interactive buttons and button-like controls in the contract list |
+| `--de-emergency-input-height`   | `3.5rem` | text inputs and selects styled as inputs                          |
 
 - Controls use `min-height`, never a fixed `height`, so text zoom and long labels
   can grow them (WCAG 1.4.4).
-- `3rem` is 48px and also clears the WCAG 2.2 target-size minimum. Controls that
-  were below it (pricing retry at `2.5rem`; pricing select, checkout submit and
-  the details filters at `2.75rem`) were raised to the token.
+- `3.5rem` is 56px and also clears the WCAG 2.2 target-size minimum. Controls
+  that were below it (pricing retry at `2.5rem`; pricing select, checkout submit
+  and the details filters at `2.75rem`) were raised to the token.
 - Deliberately larger footer activation buttons keep their `4.875rem` height.
 - Icon-only affordances (close, copy) are not text controls and keep their
   square size; they are outside this contract.

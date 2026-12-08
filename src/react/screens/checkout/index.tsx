@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { findCreditPack } from '@/core/credits';
 import type { CheckoutMethod } from '@/core/types';
 import { EmergencyHeader } from '@/react/components/EmergencyHeader';
@@ -171,19 +171,31 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
   }, [focusToken]);
 
   useEffect(() => {
-    if (step !== 'destination') {
+    if (step !== 'billing' && step !== 'destination') {
       return;
     }
 
-    void loadDestinationsRef.current(
-      values.method,
-      destinationBank === '' ? undefined : destinationBank,
-    );
+    if (
+      props.checkout.destinationsRail === values.method &&
+      props.checkout.destinationsStatus !== 'idle'
+    ) {
+      return;
+    }
 
-    return () => {
+    void loadDestinationsRef.current(values.method);
+  }, [
+    step,
+    values.method,
+    props.checkout.destinationsRail,
+    props.checkout.destinationsStatus,
+  ]);
+
+  useEffect(
+    () => () => {
       cancelDestinationsRef.current();
-    };
-  }, [step, values.method, destinationBank]);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (
@@ -224,7 +236,11 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
       });
     }
 
-    if (destinationBank === '' && next.length > 0) {
+    if (
+      (destinationBank === '' ||
+        !next.some((bank) => bank.code === destinationBank)) &&
+      next.length > 0
+    ) {
       const first = next[0];
 
       if (first !== undefined) {
@@ -358,7 +374,9 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
   const billingValid =
     Object.keys(validateStep('billing', values, options)).length === 0;
   const railDestinations = props.checkout.destinations.filter(
-    (destination) => destination.rail === values.method,
+    (destination) =>
+      destination.rail === values.method &&
+      (destinationBank === '' || destination.bankCode === destinationBank),
   );
   const destinationsLoaded = props.checkout.destinationsRail === values.method;
   const destinationStatus = destinationsLoaded
@@ -464,10 +482,7 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
   };
 
   const reloadDestinations = () => {
-    void props.onLoadPaymentDestinations(
-      values.method,
-      destinationBank === '' ? undefined : destinationBank,
-    );
+    void props.onLoadPaymentDestinations(values.method);
   };
 
   const backToPricing = () => {
@@ -517,6 +532,7 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
           props.checkout.error?.code ?? null,
         );
 
+  const formId = useId();
   const definition = stepDefinition(step);
   const actionLabel =
     step === 'confirmation' && inFlight
@@ -537,7 +553,26 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
           onBack={inFlight ? undefined : goBackStep}
         />
       }
-      footer={null}
+      footer={
+        blocking ? null : (
+          <footer
+            className={cls(
+              'emergency-panel__footer',
+              'emergency-panel__footer--checkout',
+            )}
+          >
+            <button
+              type="submit"
+              form={formId}
+              className={cls('emergency-checkout__submit')}
+              aria-busy={inFlight ? 'true' : undefined}
+              disabled={inFlight || !stepValid}
+            >
+              {actionLabel}
+            </button>
+          </footer>
+        )
+      }
     >
       <div ref={containerRef} className={cls('emergency-checkout')}>
         {blocking ? (
@@ -551,6 +586,7 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
           />
         ) : (
           <form
+            id={formId}
             className={cls('emergency-checkout__wizard')}
             onSubmit={(event) => {
               event.preventDefault();
@@ -564,10 +600,15 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
                   className={cls('emergency-checkout__progress-label')}
                   aria-live="polite"
                 >
-                  {interpolate(checkoutCopy.stepProgress, {
-                    current: String(stepIndex(step) + 1),
-                    total: String(CHECKOUT_STEP_COUNT),
-                  })}
+                  <span className={cls('emergency-checkout__progress-step')}>
+                    {interpolate(checkoutCopy.stepProgress, {
+                      current: String(stepIndex(step) + 1),
+                    })}
+                    :
+                  </span>{' '}
+                  <span className={cls('emergency-checkout__progress-purpose')}>
+                    {definition.purpose}
+                  </span>
                 </span>
                 <ol className={cls('emergency-checkout__progress-dots')}>
                   {Array.from({ length: CHECKOUT_STEP_COUNT }, (_, index) => (
@@ -678,27 +719,6 @@ export function CheckoutScreen(props: EmergencyScreenProps) {
                   ) : null}
                 </div>
               )}
-            </div>
-
-            <div className={cls('emergency-checkout__actions')}>
-              <button
-                type="submit"
-                className={cls('emergency-checkout__submit')}
-                aria-busy={inFlight ? 'true' : undefined}
-                disabled={inFlight || !stepValid}
-              >
-                {actionLabel}
-              </button>
-              {step === 'confirmation' ? (
-                <p
-                  className={cls(
-                    'emergency-checkout__note',
-                    'emergency-checkout__note--center',
-                  )}
-                >
-                  {checkoutCopy.submitNote}
-                </p>
-              ) : null}
             </div>
           </form>
         )}

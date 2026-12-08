@@ -4,11 +4,13 @@ import type { CheckoutResultPayload } from '@/core/bff-types';
 import { createEmergencyError } from '@/core/errors';
 import { checkoutCopy } from '@/react/screens/checkout/copy';
 import { ProcessingOverlay } from '@/react/screens/checkout/ProcessingOverlay';
+import { todayIsoDate } from '@/react/screens/checkout/validation';
 import { SuccessNextSteps } from '@/react/screens/checkout/SuccessNextSteps';
 import { createFakeBff, createTestController } from '@/test/fakes';
 import {
   fillConfirmation,
   goToConfirmation,
+  goToDestination,
   openCheckout,
   type TestController,
 } from '@tests/checkout-flow';
@@ -47,14 +49,37 @@ describe('checkout confirmation and final states', () => {
     const { controller, user } = await openCheckout();
 
     mounted.push(controller);
-    await goToConfirmation(user);
+    await goToConfirmation(user, 'bank_transfer');
 
     expect(screen.getByLabelText(checkoutCopy.bank)).toBeInTheDocument();
-    expect(screen.getByLabelText(checkoutCopy.payerPhone)).toBeInTheDocument();
-    expect(screen.getByLabelText(checkoutCopy.paidAt)).toBeInTheDocument();
+    expect(screen.queryByLabelText(checkoutCopy.payerPhone)).toBeNull();
+    expect(screen.getByLabelText(checkoutCopy.paidAt)).toHaveValue(
+      todayIsoDate(),
+    );
     expect(screen.getByLabelText(checkoutCopy.reference)).toBeInTheDocument();
     expect(screen.queryByText('El pagador es el comprador')).toBeNull();
     expect(screen.queryByText('Documento del pagador')).toBeNull();
+  });
+
+  it('asks for the origin phone only for mobile payment', async () => {
+    const { controller, user } = await openCheckout();
+
+    mounted.push(controller);
+    await goToDestination(user);
+    await user.click(
+      screen.getByRole('radio', { name: checkoutCopy.mobilePayment }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'He realizado el pago' }),
+      ).toBeEnabled(),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'He realizado el pago' }),
+    );
+    await screen.findByText(/^Paso 4/);
+
+    expect(screen.getByLabelText(checkoutCopy.payerPhone)).toBeInTheDocument();
   });
 
   it('shows the processing overlay and disables the wizard in flight', async () => {
@@ -82,7 +107,7 @@ describe('checkout confirmation and final states', () => {
     mounted.push(controller);
     await goToConfirmation(user);
     await fillConfirmation(user);
-    await user.click(screen.getByRole('button', { name: 'Confirmar pago' }));
+    await user.click(screen.getByRole('button', { name: checkoutCopy.submit }));
 
     expect(
       await screen.findByText(checkoutCopy.processingTitle),
@@ -121,7 +146,7 @@ describe('checkout confirmation and final states', () => {
     mounted.push(controller);
     await goToConfirmation(user);
     await fillConfirmation(user);
-    await user.click(screen.getByRole('button', { name: 'Confirmar pago' }));
+    await user.click(screen.getByRole('button', { name: checkoutCopy.submit }));
 
     expect(
       await screen.findByText(checkoutCopy.pendingTitle),
@@ -137,7 +162,7 @@ describe('checkout confirmation and final states', () => {
 
     await goToConfirmation(user);
     await fillConfirmation(user);
-    await user.click(screen.getByRole('button', { name: 'Confirmar pago' }));
+    await user.click(screen.getByRole('button', { name: checkoutCopy.submit }));
 
     expect(
       await screen.findByText(checkoutCopy.successTitle),
@@ -175,12 +200,12 @@ describe('checkout confirmation and final states', () => {
     mounted.push(controller);
     await goToConfirmation(user);
     await fillConfirmation(user);
-    await user.click(screen.getByRole('button', { name: 'Confirmar pago' }));
+    await user.click(screen.getByRole('button', { name: checkoutCopy.submit }));
 
     expect(
       await screen.findByText(checkoutCopy.refusedTitle),
     ).toBeInTheDocument();
-    expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument();
+    expect(screen.getByText(/^Paso 4/)).toBeInTheDocument();
     expect(screen.getByLabelText(checkoutCopy.reference)).toHaveValue(
       '12345678',
     );
@@ -201,12 +226,12 @@ describe('checkout confirmation and final states', () => {
     mounted.push(controller);
     await goToConfirmation(user);
     await fillConfirmation(user);
-    await user.click(screen.getByRole('button', { name: 'Confirmar pago' }));
+    await user.click(screen.getByRole('button', { name: checkoutCopy.submit }));
 
     expect(
       await screen.findByText(checkoutCopy.conflictTitle),
     ).toBeInTheDocument();
-    expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument();
+    expect(screen.getByText(/^Paso 4/)).toBeInTheDocument();
     expect(screen.getByLabelText(checkoutCopy.reference)).toHaveValue(
       '12345678',
     );
@@ -227,12 +252,12 @@ describe('checkout confirmation and final states', () => {
     mounted.push(controller);
     await goToConfirmation(user);
     await fillConfirmation(user);
-    await user.click(screen.getByRole('button', { name: 'Confirmar pago' }));
+    await user.click(screen.getByRole('button', { name: checkoutCopy.submit }));
 
     expect(
       await screen.findByText(checkoutCopy.unavailableTitle),
     ).toBeInTheDocument();
-    expect(screen.getByText('Paso 4 de 4')).toBeInTheDocument();
+    expect(screen.getByText(/^Paso 4/)).toBeInTheDocument();
     expect(screen.getByLabelText(checkoutCopy.reference)).toHaveValue(
       '12345678',
     );
