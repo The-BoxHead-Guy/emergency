@@ -6,6 +6,13 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-08
+
+### Fixed
+
+- Emergency panel now blocks host-page scrolling while open and keeps
+  scrolling inside the panel.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added

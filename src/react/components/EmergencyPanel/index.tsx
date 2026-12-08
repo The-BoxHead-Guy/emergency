@@ -18,6 +18,7 @@ import { cls } from '@/react/classnames';
 import { useEscapeKey } from '@/react/hooks/useEscapeKey';
 import { useFeedbackOrigin } from '@/react/hooks/useFeedbackOrigin';
 import { useFocusTrap } from '@/react/hooks/useFocusTrap';
+import { useScrollLock } from '@/react/hooks/useScrollLock';
 import {
   EmergencyScreenProvider,
   useScreenNavigation,
@@ -180,6 +181,7 @@ export function EmergencyPanel(props: EmergencyPanelProps) {
 
   useFocusTrap(dialogRef, open);
   useEscapeKey(open, closeOnEscape);
+  useScrollLock(open);
 
   const screenProps: Omit<EmergencyScreenProps, 'feedbackOriginScreen'> = {
     titleId,
